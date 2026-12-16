@@ -48,6 +48,7 @@ jobs:
       YT_INNER_SHADOW_REFRESH_TOKEN: ${{ secrets.YT_INNER_SHADOW_REFRESH_TOKEN }}
       YT_SMART_BIZ_REFRESH_TOKEN: ${{ secrets.YT_SMART_BIZ_REFRESH_TOKEN }}
       YT_BOOKINGGECKO_REFRESH_TOKEN: ${{ secrets.YT_BOOKINGGECKO_REFRESH_TOKEN }}
+      META_BOOKINGGECKO_TOKEN: ${{ secrets.META_BOOKINGGECKO_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
