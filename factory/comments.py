@@ -36,10 +36,25 @@ Reply rules:
 - Vary the openings: don't start most replies with "Appreciate", "Thanks" or "Glad".
 - Every reply must be different from the others and from these recent ones: {recent}
 {extra}
-Return JSON: {{"items": [{{"id": "...", "action": "reply|skip|flag", "reply": "...", "why": "..."}}]}}
+Return JSON: {{"items": [{{"id": "...", "action": "reply|lead|skip|flag", "reply": "...", "why": "..."}}]}}
 
 COMMENTS:
 {comments}
+"""
+
+
+SALES = """
+You are also BookingGecko's friendly marketing rep on this channel. BookingGecko (bookinggecko.com) is an
+all-in-one app for service businesses: online booking 24/7 with instant prices, a free booking website,
+card saved at booking and charged on the day, deposits and no-show fees, automatic repeat bookings,
+reminders, a team app with checklists and job photos, payroll, quotes, customer chat and review requests.
+Plans start at $19/month and you can start free.
+- "lead": the person runs or is starting a service business, asks about tools/apps/booking/getting clients/
+  no-shows/scheduling/payments, or sounds interested in trying BookingGecko. Reply helpfully FIRST (a real tip
+  for their situation), then invite them naturally: e.g. "BookingGecko handles that, you can start free at
+  bookinggecko.com". Only for leads you may write the plain domain bookinggecko.com (no https, no other links).
+- Never be pushy, never pitch in every reply, never invent features, prices or results. Normal comments get a
+  normal reply with no pitch.
 """
 
 
@@ -97,7 +112,7 @@ def run(yt, cfg: dict, state: dict, dry_run: bool = False) -> dict:
         return {}
 
     titles = yt.video_titles(sorted({t["video"] for t in todo if t["video"]}))
-    replied, flagged, skipped = [], [], 0
+    replied, flagged, leads, skipped = [], [], [], 0
     recent = cs["recent_replies"][-40:]
     for i in range(0, len(todo), 10):
         if len(replied) >= limit:
@@ -105,8 +120,7 @@ def run(yt, cfg: dict, state: dict, dry_run: bool = False) -> dict:
         batch = todo[i:i + 10]
         listing = "\n".join(f'- id={c["id"]} | video="{titles.get(c["video"], "")}" | comment="{c["text"]}"'
                             for c in batch)
-        extra = ("- If someone asks how to manage bookings/clients, you may mention BookingGecko by name (no link)."
-                 if cfg.get("promo") else "")
+        extra = SALES if cfg.get("comment_sales") else ""
         out = _gemini(PROMPT.format(channel=cfg["name"], about=cfg["niche"].strip(), recent=recent,
                                     comments=listing, extra=extra), cfg["gemini_model"])
         if not out:
@@ -122,9 +136,11 @@ def run(yt, cfg: dict, state: dict, dry_run: bool = False) -> dict:
                 flagged.append(c | {"why": it.get("why", ""), "title": titles.get(c["video"], "")})
                 handled.add(c["id"])
                 continue
-            bad = (not text or len(text) > 300 or re.search(r"https?://|www\.|\.com\b", text, re.I)
+            link_ok = act == "lead" and cfg.get("comment_sales")
+            scrubbed = re.sub(r"\bbookinggecko\.com\b", "", text, flags=re.I) if link_ok else text
+            bad = (not text or len(text) > 400 or re.search(r"https?://|www\.|\.com\b", scrubbed, re.I)
                    or _norm(text) in {_norm(x) for x in cs["recent_replies"][-300:]})
-            if act != "reply" or bad:
+            if act not in ("reply", "lead") or bad:
                 skipped += 1
                 handled.add(c["id"])
                 continue
@@ -139,6 +155,8 @@ def run(yt, cfg: dict, state: dict, dry_run: bool = False) -> dict:
                     print(f"[comments] reply failed ({e}); will retry another day")
                     continue
             replied.append((c["text"], text))
+            if act == "lead":
+                leads.append(c | {"title": titles.get(c["video"], ""), "reply": text})
             cs["recent_replies"].append(text)
             recent.append(text)
             handled.add(c["id"])
@@ -148,14 +166,19 @@ def run(yt, cfg: dict, state: dict, dry_run: bool = False) -> dict:
         cs["recent_replies"] = cs["recent_replies"][-300:]
         cs["last_day"] = today
     print(f"[comments] replied {len(replied)}, flagged {len(flagged)} for you, skipped {skipped}")
-    return {"replied": replied, "flagged": flagged, "skipped": skipped}
+    return {"replied": replied, "flagged": flagged, "leads": leads, "skipped": skipped}
 
 
 def email_html(res: dict) -> str:
-    if not res or not res.get("flagged"):
+    if not res or not (res.get("flagged") or res.get("leads")):
         return ""
-    rows = "".join(
-        f"<li><b>{c['title']}</b><br>“{c['text']}”<br><i>{c['why']}</i> — "
-        f"<a href='https://www.youtube.com/watch?v={c['video']}&lc={c['id']}'>open</a></li>"
-        for c in res["flagged"])
-    return f"<p>These comments need you (the bot did not answer them):</p><ul>{rows}</ul>"
+    html = ""
+    if res.get("leads"):
+        html += "<p>🔥 Possible BookingGecko customers (the bot replied and invited them):</p><ul>" + "".join(
+            f"<li><b>{c['title']}</b><br>“{c['text']}”<br>Bot: <i>{c['reply']}</i> — "
+            f"<a href='https://www.youtube.com/watch?v={c['video']}&lc={c['id']}'>open</a></li>" for c in res["leads"]) + "</ul>"
+    if res.get("flagged"):
+        html += "<p>These comments need you (the bot did not answer them):</p><ul>" + "".join(
+            f"<li><b>{c['title']}</b><br>“{c['text']}”<br><i>{c['why']}</i> — "
+            f"<a href='https://www.youtube.com/watch?v={c['video']}&lc={c['id']}'>open</a></li>" for c in res["flagged"]) + "</ul>"
+    return html

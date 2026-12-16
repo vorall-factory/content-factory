@@ -143,7 +143,7 @@ def caption(ch: dict, title: str, hashtags: list[str], video_id: str | None, ree
             seen.add(t.lower()); tags.append(t)
     lines = [title]
     if ch.get("link"):
-        lines.append(f"Try BookingGecko 👉 {ch['link']}" if "bookinggecko" in ch["link"] else ch["link"])
+        lines.append(f"Start free with BookingGecko 👉 {ch['link']}" if "bookinggecko" in ch["link"] else ch["link"])
     if video_id:
         lines.append(("Full video on YouTube 👉 " if reel else "Watch on YouTube 👉 ") + f"youtu.be/{video_id}")
     return "\n\n".join(lines + [" ".join(tags[:10])])

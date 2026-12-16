@@ -89,12 +89,18 @@ channels:
       How to start and grow a service business (cleaning, fitness coaching, lawn care,
       pet grooming, mobile detailing, tutoring, handyman...) in a fun, illustrated way.
     promo: >
-      Every video naturally recommends BookingGecko (bookinggecko.com), an app for
-      service businesses to take online bookings, manage clients and get paid.
-      Mention it once in the middle where it solves a problem just discussed, and again
-      in the outro. Never invent features or prices; describe it as handling bookings,
-      scheduling, clients and payments.
-    link: https://bookinggecko.com
+      Every video naturally recommends BookingGecko (www.bookinggecko.com), the all-in-one
+      app for service businesses. Mention it once in the middle where it solves a problem just
+      discussed, and again in the outro with "start free at bookinggecko.com". Real facts you may use:
+      free booking website (yourname.bookinggecko.com), online booking 24/7 with instant prices,
+      book customers by phone and take their card in the app, automatic repeat bookings,
+      card saved at booking and charged on the day of service, deposits and no-show fees,
+      customers reschedule or cancel online, team app with checklists and job photos, payroll
+      with hours and tips, customer chat and Google review requests, no fee per booking.
+      Plans: Starter $19/month, Growing $49/month, Premium $99/month, and you can start free.
+      Never invent features, prices or results.
+    link: https://www.bookinggecko.com/
+    comment_sales: true      # comments: help + invite real prospects to BookingGecko, email the leads
     reel_cta: "TRY BOOKINGGECKO · LINK IN BIO"
     meta:                    # BookingGecko Facebook Page + Instagram (ids filled in during the Meta sign-in)
       page_id: "1488986344292782"         # BookingGecko Facebook Page

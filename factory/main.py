@@ -73,7 +73,7 @@ def slot_today(ch: dict, now: dt.datetime) -> dt.datetime | None:
 def description(ch: dict, s: dict, scenes: list[dict]) -> str:
     parts = [s.get("description", "").strip()]
     if ch.get("link"):
-        parts.append(f"👉 Try BookingGecko: {ch['link']}")
+        parts.append(f"👉 Run your service business with BookingGecko (start free): {ch['link']}")
     chaps = [(sc["start"], sc["chapter"]) for sc in scenes if sc.get("chapter")]
     if len(chaps) >= 3:
         lines = ["0:00 Intro"] + [f"{int(t // 60)}:{int(t % 60):02d} {c}" for t, c in chaps if t >= 10]
