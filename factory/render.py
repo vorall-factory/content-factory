@@ -102,10 +102,21 @@ class Captions:
 
 
 # ---------------------------------------------------------------- scene prep
+_NUM = re.compile(r"^\s*(?:#|no\.?\s*|number\s+|step\s+|part\s+|sign\s+|tip\s+|rule\s+)?(\d{1,2})\s*[\.\):\-–—]?\s+", re.I)
+
+
+def chapter_parts(text: str) -> tuple[int | None, str]:
+    """'2. The Jesting Jab' -> (2, 'The Jesting Jab'); 'Intro' -> (None, 'Intro').
+    The number shown is always the script's own number, so the sequence never drifts."""
+    m = _NUM.match(text or "")
+    if m:
+        return int(m.group(1)), text[m.end():].strip() or text
+    return None, (text or "").strip()
+
+
 def prepare(scenes: list[dict], ch: dict, stickers: dict) -> list[dict]:
     style = ch["style"]
     accent = tuple(c / 255 for c in art.hexrgb(style["accent"]))
-    chap_no = 0
     for i, sc in enumerate(scenes):
         right = sc["layout"] == "right"
         ms = 0.88 if sc["layout"] != "center" else 0.70
@@ -159,13 +170,13 @@ def prepare(scenes: list[dict], ch: dict, stickers: dict) -> list[dict]:
                 sc["_sx"], sc["_sy"] = W - sw - 80, floor_y - sh + 20
         # chapters
         if sc["chapter"]:
-            chap_no += 1
-            words = [f"#{chap_no}"] + sc["chapter"].upper().split()[:5]
-            cimg, _ = art.text_block(words, {0}, style, max_w=1500, size=150, align="center")
+            num, name = chapter_parts(sc["chapter"])
+            words = ([f"#{num}"] if num else []) + name.upper().split()[:5]
+            cimg, _ = art.text_block(words, {0} if num else set(), style, max_w=1500, size=150, align="center")
             sc["_c"] = _rgba(cimg)
             tag = Image.new("RGBA", (10, 10))
             f = art.font(style["title_font"], 46)
-            label = f"#{chap_no}  " + sc["chapter"].upper()
+            label = (f"#{num}  " if num else "") + name.upper()
             tw = int(ImageDraw.Draw(tag).textlength(label, font=f)) + 50
             tag = Image.new("RGBA", (tw, 74), (0, 0, 0, 0))
             d = ImageDraw.Draw(tag)

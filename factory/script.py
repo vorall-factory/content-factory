@@ -48,7 +48,7 @@ Return JSON:
  "thumb_sticker": "1-3 word picture idea for the thumbnail (e.g. 'brain', 'money bag')",
  "scenes": [
    {{
-     "chapter": "short chapter name when a new numbered section starts, else empty string",
+     "chapter": "only when a new section starts, else empty string. Numbered list items start with their number, e.g. '1. The Silent Treatment', '2. The Jesting Jab' (count from 1, in order). Intro/outro sections have no number.",
      "say": "1 to 3 sentences of narration (15-45 words). Conversational, vivid, a joke now and then.",
      "words": "1 to 6 words to write big on screen, taken from or summing up the narration",
      "hl": [indexes (0-based) of the 1-2 most important words in "words"],
