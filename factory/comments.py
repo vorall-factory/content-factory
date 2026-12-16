@@ -132,6 +132,8 @@ def run(yt, cfg: dict, state: dict, dry_run: bool = False) -> dict:
             if not c:
                 continue
             act, text = it.get("action"), (it.get("reply") or "").strip()
+            if act == "lead" and not cfg.get("comment_sales"):
+                act = "reply"                       # only BookingGecko does sales
             if act == "flag":
                 flagged.append(c | {"why": it.get("why", ""), "title": titles.get(c["video"], "")})
                 handled.add(c["id"])
