@@ -1,0 +1,78 @@
+name: Content factory
+
+on:
+  schedule:
+    - cron: "17 13 * * *"   # 8:17 AM New York (winter): comments + today's video
+    - cron: "43 16 * * *"   # backup try if the first run failed (skips if already done)
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Only this channel (inner_shadow, smart_biz, bookinggecko); empty = all"
+        default: ""
+      force:
+        description: "Make a video now even if there's no slot today"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Don't upload; attach the video and thumbnail to the run"
+        type: boolean
+        default: false
+      seconds:
+        description: "Only render the first N seconds (quick test); empty = full"
+        default: ""
+      check_only:
+        description: "Just check every login and channel"
+        type: boolean
+        default: false
+      comments_preview:
+        description: "Show the comment replies it would post, without posting"
+        type: boolean
+        default: false
+
+concurrency:
+  group: factory
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      YT_INNER_SHADOW_REFRESH_TOKEN: ${{ secrets.YT_INNER_SHADOW_REFRESH_TOKEN }}
+      YT_SMART_BIZ_REFRESH_TOKEN: ${{ secrets.YT_SMART_BIZ_REFRESH_TOKEN }}
+      YT_BOOKINGGECKO_REFRESH_TOKEN: ${{ secrets.YT_BOOKINGGECKO_REFRESH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: kokoro-82m-v1
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg libcairo2 > /dev/null
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+      - name: Run
+        run: |
+          ARGS=""
+          [ "${{ inputs.check_only }}" = "true" ] && ARGS="$ARGS --check"
+          [ "${{ inputs.comments_preview }}" = "true" ] && ARGS="$ARGS --comments-preview"
+          [ "${{ inputs.force }}" = "true" ] && ARGS="$ARGS --force"
+          [ "${{ inputs.dry_run }}" = "true" ] && ARGS="$ARGS --dry-run"
+          [ -n "${{ inputs.channel }}" ] && ARGS="$ARGS --channel ${{ inputs.channel }}"
+          [ -n "${{ inputs.seconds }}" ] && ARGS="$ARGS --seconds ${{ inputs.seconds }}"
+          python -m factory.main $ARGS
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.dry_run }}
+        with:
+          name: sample
+          path: out/

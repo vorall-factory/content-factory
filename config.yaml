@@ -1,0 +1,95 @@
+# Content factory — one engine, many illustrated channels.
+# Times are New York time. At most one factory video goes out per day across all channels.
+
+gemini_model: gemini-flash-latest
+timezone: America/New_York
+fps: 24
+review_hours: 3            # upload this many hours before it goes public (scheduled)
+alert_email: jimmy@voralltech.com
+
+channels:
+  inner_shadow:
+    name: Inner Shadow Files
+    secret: YT_INNER_SHADOW_REFRESH_TOKEN
+    drive_folder: 1TiniHviJtHoCkYwo5fEZEdcUQbmOGhvO
+    publish: {Tue: "19:00", Sat: "19:00"}
+    minutes: [9, 13]
+    voice: am_onyx
+    voice_speed: 0.95
+    mascot: inner_shadow
+    style:
+      paper: "#e9e7e4"
+      floor: null
+      ink: "#141414"
+      accent: "#b3202b"
+      title_font: Bangers-Regular.ttf
+      caption_font: Bangers-Regular.ttf
+      marker: ["#ffd23f", "#ff6b6b", "#c7b8ff"]
+      thumb_bg: "#1a1012"
+      thumb_frame: "#b3202b"
+    niche: >
+      Dark psychology explained with humor: manipulation tactics, body language,
+      hidden motives, why people act the way they do, how to protect yourself.
+      Educational and protective, never teaching anyone to harm others.
+    models: ["Deep Primate", "Psych2Go", "Rise Above Reality"]
+    tone: curious, a little spooky, witty asides, never preachy
+    hashtags: ["#psychology", "#darkpsychology", "#humanbehavior"]
+
+  smart_biz:
+    name: Smart Biz TV
+    secret: YT_SMART_BIZ_REFRESH_TOKEN
+    drive_folder: 11-wxURusyUE3_D9ILkmA7Kxlk8lYNlnx
+    publish: {Mon: "18:00", Thu: "18:00"}
+    minutes: [8, 12]
+    voice: am_michael
+    voice_speed: 1.0
+    mascot: smart_biz
+    style:
+      paper: "#efe6d2"
+      floor: "#8a5a3b"
+      ink: "#151515"
+      accent: "#c0392b"
+      title_font: Bangers-Regular.ttf
+      caption_font: Bangers-Regular.ttf
+      marker: ["#ffd23f", "#7bdff2", "#b9f18c", "#ff8fab"]
+      thumb_bg: "#ffd23f"
+      thumb_frame: "#151515"
+    niche: >
+      Business, entrepreneurship, money habits and side hustles explained in a fun,
+      step-by-step way. Success while having fun.
+    models: ["Mr. Know A Little", "The Swedish Investor", "Rise Above Reality"]
+    tone: upbeat, funny, practical, friend-explaining-over-coffee
+    hashtags: ["#entrepreneur", "#business", "#sidehustle"]
+
+  bookinggecko:
+    name: BookingGecko
+    secret: YT_BOOKINGGECKO_REFRESH_TOKEN
+    drive_folder: 1urrfWbM9k0SplYZUEC2lkzFDoZUfDIDR
+    publish: {Wed: "12:00", Sun: "12:00"}
+    minutes: [7, 10]
+    voice: af_heart
+    voice_speed: 1.0
+    mascot: bookinggecko
+    style:
+      paper: "#eef6ee"
+      floor: "#2f9e62"
+      ink: "#151515"
+      accent: "#c0392b"
+      title_font: Bangers-Regular.ttf
+      caption_font: Bangers-Regular.ttf
+      marker: ["#ffd23f", "#8ee3b0", "#7bdff2"]
+      thumb_bg: "#2f9e62"
+      thumb_frame: "#ffd23f"
+    niche: >
+      How to start and grow a service business (cleaning, fitness coaching, lawn care,
+      pet grooming, mobile detailing, tutoring, handyman...) in a fun, illustrated way.
+    promo: >
+      Every video naturally recommends BookingGecko (bookinggecko.com), an app for
+      service businesses to take online bookings, manage clients and get paid.
+      Mention it once in the middle where it solves a problem just discussed, and again
+      in the outro. Never invent features or prices; describe it as handling bookings,
+      scheduling, clients and payments.
+    link: https://bookinggecko.com
+    models: ["Mr. Know A Little", "Ali Abdaal"]
+    tone: friendly, funny, encouraging, very practical
+    hashtags: ["#smallbusiness", "#servicebusiness", "#bookinggecko"]

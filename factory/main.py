@@ -1,0 +1,234 @@
+"""Content factory: one run a day.
+
+1. Answers comments on every connected channel.
+2. If one of the channels has a video slot today, writes, voices, illustrates, renders and
+   uploads it as a scheduled (private -> public at the slot time) video with a framed thumbnail.
+3. Emails Jimmy when something fails or a comment needs him.
+
+python -m factory.main                    # normal daily run
+python -m factory.main --channel smart_biz --force --dry-run   # make a video now, don't upload
+python -m factory.main --check            # verify every login and channel
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import os
+import random
+import re
+import shutil
+import tempfile
+import traceback
+from zoneinfo import ZoneInfo
+
+import yaml
+
+from . import comments, google_io, pictures, render, script, thumb, voice
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def load_cfg() -> dict:
+    cfg = yaml.safe_load(open(os.path.join(ROOT, "config.yaml")))
+    for k, ch in cfg["channels"].items():
+        ch["key"] = k
+        ch.setdefault("timezone", cfg["timezone"])
+        ch.setdefault("gemini_model", cfg["gemini_model"])
+    return cfg
+
+
+def connected(ch: dict) -> bool:
+    return bool(os.environ.get(ch["secret"]))
+
+
+def yt_for(ch: dict) -> google_io.YouTube:
+    """YouTube login for this channel, refusing to work on any other channel."""
+    yt = google_io.YouTube(ch["secret"])
+    name = yt.channel()["snippet"]["title"]
+    if _n(ch["name"]) not in _n(name) and _n(name) not in _n(ch["name"]):
+        raise RuntimeError(f'{ch["secret"]} is signed in to "{name}", not "{ch["name"]}". '
+                           "Redo the sign-in and pick the right channel.")
+    return yt
+
+
+def _n(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower().replace("the", ""))
+
+
+def engine_folder(drive, ch) -> str:
+    return drive.ensure_folder("_engine", ch["drive_folder"])
+
+
+def slot_today(ch: dict, now: dt.datetime) -> dt.datetime | None:
+    local = now.astimezone(ZoneInfo(ch["timezone"]))
+    hhmm = ch["publish"].get(DAYS[local.weekday()])
+    if not hhmm:
+        return None
+    h, m = map(int, hhmm.split(":"))
+    return local.replace(hour=h, minute=m, second=0, microsecond=0)
+
+
+def description(ch: dict, s: dict, scenes: list[dict]) -> str:
+    parts = [s.get("description", "").strip()]
+    if ch.get("link"):
+        parts.append(f"👉 Try BookingGecko: {ch['link']}")
+    chaps = [(sc["start"], sc["chapter"]) for sc in scenes if sc.get("chapter")]
+    if len(chaps) >= 3:
+        lines = ["0:00 Intro"] + [f"{int(t // 60)}:{int(t % 60):02d} {c}" for t, c in chaps if t >= 10]
+        parts.append("Chapters\n" + "\n".join(lines))
+    parts.append(" ".join(ch.get("hashtags", [])))
+    return "\n\n".join(p for p in parts if p)[:4900]
+
+
+def pick_music(drive, ch: dict, work: str) -> str | None:
+    """Optional quiet background music from the channel library's 'music' folder."""
+    try:
+        files = [f for f in drive.list_tree(ch["drive_folder"])
+                 if f["folder"].lower() == "music" and f["name"].lower().endswith((".mp3", ".wav", ".m4a"))]
+    except Exception:
+        return None
+    if not files:
+        return None
+    f = random.choice(files)
+    return drive.download(f["id"], os.path.join(work, "music" + os.path.splitext(f["name"])[1]))
+
+
+def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int | None = None,
+               seconds: float | None = None) -> dict:
+    hist = state.setdefault("history", [])
+    used = set(state.setdefault("pixabay_used", []))
+    minutes = minutes or random.randint(*ch["minutes"])
+    s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes)
+    scenes = s["scenes"]
+    print(f'[factory] {ch["name"]}: "{s["title"]}" — {len(scenes)} scenes')
+    wav = os.path.join(work, "voice.wav")
+    total = voice.narrate(scenes, ch["voice"], ch.get("voice_speed", 1.0), wav)
+    stickers = pictures.fetch([sc["sticker"] for sc in scenes], ch["style"], used)
+    render.prepare(scenes, ch, stickers)
+    mp4 = os.path.join(work, "video.mp4")
+    music = pick_music(drive, ch, work) if drive else None
+    render.render(scenes, ch, total, wav, mp4, fps=cfg["fps"], seconds=seconds, bg_music=music)
+    pic = pictures.raw(s.get("thumb_sticker") or s["topic"], used)
+    jpg = thumb.make(ch, s.get("thumb_text") or s["title"], pic, s.get("thumb_face", "shocked"),
+                     s.get("thumb_pose", "point"), os.path.join(work, "thumb.jpg"))
+    state["pixabay_used"] = sorted(used)[-3000:]
+    return {"script": s, "scenes": scenes, "mp4": mp4, "jpg": jpg, "seconds": total}
+
+
+def run(args) -> int:
+    cfg = load_cfg()
+    now = dt.datetime.now(dt.timezone.utc)
+    report, errors = [], []
+    drive = google_io.Drive() if os.environ.get("DRIVE_REFRESH_TOKEN") else None
+    if drive is None and not (args.dry_run and args.force):
+        print("[factory] DRIVE_REFRESH_TOKEN missing")
+        return 1
+
+    if args.check:
+        for ch in cfg["channels"].values():
+            if not connected(ch):
+                print(f'[check] {ch["name"]}: not connected yet ({ch["secret"]} missing)')
+                continue
+            try:
+                yt_for(ch)
+                engine_folder(drive, ch)
+                print(f'[check] {ch["name"]}: OK')
+            except Exception as e:
+                print(f'[check] {ch["name"]}: FAILED — {e}')
+                errors.append(f'{ch["name"]}: {e}')
+        return 1 if errors else 0
+
+    chans = [cfg["channels"][args.channel]] if args.channel else list(cfg["channels"].values())
+
+    # ---- comments on every connected channel
+    if not args.channel or args.comments_preview:
+        for ch in chans:
+            if not connected(ch):
+                continue
+            try:
+                ef = engine_folder(drive, ch)
+                st = drive.read_json(ef, "state.json", {})
+                res = comments.run(yt_for(ch), ch, st, dry_run=args.comments_preview)
+                if not args.comments_preview:
+                    drive.write_json(ef, "state.json", st)
+                html = comments.email_html(res)
+                if html:
+                    report.append(f"<h3>{ch['name']}</h3>{html}")
+            except Exception as e:
+                errors.append(f'{ch["name"]} comments: {e}')
+                traceback.print_exc()
+        if args.comments_preview:
+            return 0
+
+    # ---- today's video (at most one a day across the factory)
+    for ch in chans:
+        slot = slot_today(ch, now)
+        if not args.force and (slot is None or not connected(ch)):
+            continue
+        work = tempfile.mkdtemp(prefix=ch["key"] + "_")
+        try:
+            ef = engine_folder(drive, ch) if drive else None
+            state = drive.read_json(ef, "state.json", {}) if drive else {}
+            day = (slot or now).date().isoformat()
+            if not args.force and any(h.get("slot_day") == day for h in state.get("history", [])):
+                print(f'[factory] {ch["name"]}: today\'s video is already scheduled')
+                continue
+            v = make_video(ch, cfg, drive, state, work, seconds=args.seconds)
+            s = v["script"]
+            if args.dry_run:
+                out = os.path.join(ROOT, "out")
+                os.makedirs(out, exist_ok=True)
+                shutil.copy(v["mp4"], os.path.join(out, f'{ch["key"]}.mp4'))
+                shutil.copy(v["jpg"], os.path.join(out, f'{ch["key"]}.jpg'))
+                print(f"[factory] dry run: saved to out/ — title: {s['title']}")
+                continue
+            yt = yt_for(ch)
+            earliest = now + dt.timedelta(minutes=45)
+            pub = slot if slot and slot > earliest else earliest
+            meta = {"title": s["title"], "description": description(ch, s, v["scenes"]),
+                    "tags": [t for t in s.get("tags", []) if len(t) < 60][:18]}
+            vid = yt.upload(v["mp4"], meta, pub.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                            category_id="27")
+            state.setdefault("history", []).append({
+                "slot_day": day, "made": now.strftime("%Y%m%d_%H%M%S"), "video_id": vid,
+                "title": s["title"], "topic": s.get("topic", ""), "publish_at": pub.isoformat()})
+            drive.write_json(ef, "state.json", state)       # recorded before anything else can fail
+            try:
+                yt.set_thumbnail(vid, v["jpg"])
+            except Exception as e:
+                report.append(f"<p>⚠️ {ch['name']}: thumbnail not set ({e}). New channels must be "
+                              "phone-verified in YouTube Studio to use custom thumbnails.</p>")
+            report.append(f"<p>✅ <b>{ch['name']}</b>: “{s['title']}” scheduled for "
+                          f"{pub.strftime('%a %b %d, %I:%M %p')} — "
+                          f"<a href='https://studio.youtube.com/video/{vid}/edit'>review in Studio</a></p>")
+            break                                           # one factory video per run
+        except Exception as e:
+            errors.append(f'{ch["name"]} video: {e}')
+            traceback.print_exc()
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    if (errors or report) and not args.dry_run:
+        html = "".join(report) + "".join(f"<p>❌ {e}</p>" for e in errors)
+        subj = "Content factory: " + ("needs attention" if errors else "update")
+        try:
+            google_io.send_email(cfg["alert_email"], subj, html)
+        except Exception as e:
+            print("[factory] email failed:", e)
+    return 1 if errors else 0
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--channel")
+    p.add_argument("--force", action="store_true", help="make a video now even if no slot today")
+    p.add_argument("--dry-run", action="store_true", help="don't upload; save the video in out/")
+    p.add_argument("--seconds", type=float, help="only render the first N seconds (tests)")
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--comments-preview", action="store_true")
+    raise SystemExit(run(p.parse_args()))
+
+
+if __name__ == "__main__":
+    main()

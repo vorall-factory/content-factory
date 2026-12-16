@@ -1,0 +1,335 @@
+"""Hand-drawn style art, all made by code (free, consistent, fast).
+
+- Mascots: wobbly-ink stick characters with a signature item per channel
+  (hood for Inner Shadow Files, tie + glasses for Smart Biz TV, cap + gecko buddy
+  for BookingGecko), in poses and expressions picked by the script.
+- Paper backgrounds, marker highlight boxes, handwritten text, sticker cut-outs.
+"""
+from __future__ import annotations
+
+import io
+import math
+import os
+import random
+
+import cairocffi as cairo
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+W, H = 1920, 1080
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONTS = os.path.join(ROOT, "assets", "fonts")
+
+POSES = ["stand", "point", "think", "shrug", "cheer", "walk", "facepalm", "present"]
+FACES = ["happy", "neutral", "shocked", "angry", "smug", "sad", "thinking", "wink"]
+
+
+def font(name: str, size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(os.path.join(FONTS, name), size)
+
+
+def hexrgb(h: str) -> tuple:
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+# ---------------------------------------------------------------- backgrounds
+def paper(style: dict, seed: int = 0) -> Image.Image:
+    rng = np.random.default_rng(seed)
+    base = np.array(hexrgb(style["paper"]), dtype=np.float32)
+    img = np.ones((H, W, 3), np.float32) * base
+    # soft paper grain + faint vignette
+    grain = rng.normal(0, 4.0, (H // 4, W // 4, 1)).astype(np.float32)
+    grain = np.array(Image.fromarray(np.clip(grain + 128, 0, 255).astype(np.uint8)[:, :, 0]).resize((W, H), Image.BILINEAR), np.float32)[..., None] - 128
+    img += grain * 0.6
+    y, x = np.mgrid[0:H, 0:W]
+    v = 1 - 0.10 * (((x - W / 2) / (W / 2)) ** 2 + ((y - H / 2) / (H / 2)) ** 2)
+    img *= v[..., None]
+    out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    if style.get("floor"):
+        d = ImageDraw.Draw(out)
+        fy = int(H * 0.80)
+        d.rectangle((0, fy, W, H), fill=hexrgb(style["floor"]))
+        _wobbly_line(d, 0, fy, W, fy, hexrgb(style["ink"]), 5, rng)
+    return out
+
+
+def _wobbly_line(d, x1, y1, x2, y2, color, width, rng, steps=24):
+    pts = []
+    for i in range(steps + 1):
+        t = i / steps
+        pts.append((x1 + (x2 - x1) * t + rng.normal(0, 1.2), y1 + (y2 - y1) * t + rng.normal(0, 1.2)))
+    d.line(pts, fill=color, width=width, joint="curve")
+
+
+# ---------------------------------------------------------------- mascot (cairo)
+def _ink(ctx, pts, rng, width=9):
+    """A slightly wobbly ink stroke through points."""
+    ctx.set_line_width(width)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    j = [(x + rng.normal(0, 1.1), y + rng.normal(0, 1.1)) for x, y in pts]
+    ctx.move_to(*j[0])
+    if len(j) == 2:
+        mx, my = (j[0][0] + j[1][0]) / 2 + rng.normal(0, 2.5), (j[0][1] + j[1][1]) / 2 + rng.normal(0, 2.5)
+        ctx.curve_to(mx, my, mx, my, *j[1])
+    else:
+        for i in range(1, len(j) - 1):
+            cx, cy = j[i]
+            nx, ny = (j[i][0] + j[i + 1][0]) / 2, (j[i][1] + j[i + 1][1]) / 2
+            ctx.curve_to(cx, cy, cx, cy, nx, ny)
+        ctx.line_to(*j[-1])
+    ctx.stroke()
+
+
+def _circle(ctx, x, y, r, fill=None, width=9, rng=None):
+    ctx.new_path()
+    n = 36
+    for i in range(n + 1):
+        a = 2 * math.pi * i / n
+        rr = r + (rng.normal(0, 1.0) if rng is not None else 0)
+        (ctx.move_to if i == 0 else ctx.line_to)(x + rr * math.cos(a), y + rr * math.sin(a))
+    ctx.close_path()
+    if fill:
+        ctx.set_source_rgb(*fill)
+        ctx.fill_preserve()
+    ctx.set_source_rgb(0.08, 0.08, 0.08)
+    ctx.set_line_width(width)
+    ctx.stroke()
+
+
+def mascot(kind: str, pose: str = "stand", face: str = "happy", blink: bool = False,
+           scale: float = 1.0, seed: int = 1, accent=(0.75, 0.15, 0.18)) -> Image.Image:
+    """Draw a mascot on a transparent 620x900 canvas (feet at the bottom center)."""
+    cw, ch = 620, 900
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, cw, ch)
+    ctx = cairo.Context(surf)
+    rng = np.random.default_rng(seed)
+    ink = (0.08, 0.08, 0.08)
+    cx = cw / 2
+    head_y, head_r = 230, 105
+    neck_y = head_y + head_r
+    hip_y = neck_y + 260
+    foot_y = ch - 30
+    ctx.set_source_rgb(*ink)
+
+    # legs
+    if pose == "walk":
+        _ink(ctx, [(cx, hip_y), (cx - 40, hip_y + 130), (cx - 95, foot_y)], rng)
+        _ink(ctx, [(cx, hip_y), (cx + 45, hip_y + 140), (cx + 70, foot_y)], rng)
+    else:
+        _ink(ctx, [(cx, hip_y), (cx - 22, hip_y + 150), (cx - 55, foot_y)], rng)
+        _ink(ctx, [(cx, hip_y), (cx + 22, hip_y + 150), (cx + 55, foot_y)], rng)
+    for fx in ((cx - 55, cx - 95) if pose != "walk" else (cx - 95, cx - 135)), ((cx + 55, cx + 95) if pose != "walk" else (cx + 70, cx + 110)):
+        _ink(ctx, [(fx[0], foot_y), (fx[1], foot_y + 2)], rng, 11)
+
+    # body (+ outfit)
+    if kind == "inner_shadow":           # dark hoodie body
+        ctx.set_source_rgb(0.12, 0.12, 0.14)
+        ctx.move_to(cx - 60, neck_y - 5)
+        ctx.curve_to(cx - 95, neck_y + 5, cx - 100, neck_y + 40, cx - 92, neck_y + 70)
+        ctx.line_to(cx - 78, hip_y + 12); ctx.line_to(cx + 78, hip_y + 12); ctx.line_to(cx + 92, neck_y + 70)
+        ctx.curve_to(cx + 100, neck_y + 40, cx + 95, neck_y + 5, cx + 60, neck_y - 5)
+        ctx.close_path(); ctx.fill()
+        ctx.set_source_rgb(0.2, 0.2, 0.23)                            # pocket
+        ctx.rectangle(cx - 55, hip_y - 80, 110, 55); ctx.fill()
+        ctx.set_source_rgb(*accent)                                   # red drawstrings
+        _ink(ctx, [(cx - 18, neck_y + 20), (cx - 22, neck_y + 90)], rng, 5)
+        _ink(ctx, [(cx + 18, neck_y + 20), (cx + 22, neck_y + 90)], rng, 5)
+        ctx.set_source_rgb(*ink)
+    else:
+        _ink(ctx, [(cx, neck_y), (cx + rng.normal(0, 3), hip_y)], rng, 10)
+    if kind == "smart_biz":              # tie
+        ctx.set_source_rgb(*accent)
+        ctx.move_to(cx, neck_y + 8); ctx.line_to(cx - 16, neck_y + 40); ctx.line_to(cx, neck_y + 130)
+        ctx.line_to(cx + 16, neck_y + 40); ctx.close_path(); ctx.fill()
+        ctx.set_source_rgb(*ink)
+
+    # arms
+    sh = (cx, neck_y + 45)
+    L, R = cx - 1, cx + 1
+    arms = {
+        "stand":    ([(L, sh[1]), (cx - 70, sh[1] + 110), (cx - 85, sh[1] + 200)], [(R, sh[1]), (cx + 70, sh[1] + 110), (cx + 85, sh[1] + 200)]),
+        "point":    ([(L, sh[1]), (cx - 70, sh[1] + 110), (cx - 85, sh[1] + 200)], [(R, sh[1]), (cx + 130, sh[1] - 10), (cx + 240, sh[1] - 40)]),
+        "think":    ([(L, sh[1]), (cx - 70, sh[1] + 110), (cx - 85, sh[1] + 200)], [(R, sh[1]), (cx + 90, sh[1] + 70), (cx + 40, head_y + 95)]),
+        "shrug":    ([(L, sh[1]), (cx - 110, sh[1] + 50), (cx - 170, sh[1] - 40)], [(R, sh[1]), (cx + 110, sh[1] + 50), (cx + 170, sh[1] - 40)]),
+        "cheer":    ([(L, sh[1]), (cx - 90, sh[1] - 90), (cx - 120, sh[1] - 210)], [(R, sh[1]), (cx + 90, sh[1] - 90), (cx + 120, sh[1] - 210)]),
+        "walk":     ([(L, sh[1]), (cx - 60, sh[1] + 100), (cx - 30, sh[1] + 190)], [(R, sh[1]), (cx + 70, sh[1] + 90), (cx + 130, sh[1] + 150)]),
+        "facepalm": ([(L, sh[1]), (cx - 70, sh[1] + 110), (cx - 85, sh[1] + 200)], [(R, sh[1]), (cx + 80, sh[1] + 40), (cx + 25, head_y + 20)]),
+        "present":  ([(L, sh[1]), (cx - 70, sh[1] + 110), (cx - 85, sh[1] + 200)], [(R, sh[1]), (cx + 150, sh[1] + 40), (cx + 250, sh[1] + 10)]),
+    }[pose if pose in POSES else "stand"]
+    def draw_arms():
+        for arm in arms:
+            if kind == "inner_shadow":
+                arm = [(arm[0][0] + (-70 if arm[1][0] < cx else 70), arm[0][1] + 15)] + arm[1:]
+                ctx.set_source_rgb(0.12, 0.12, 0.14)
+                _ink(ctx, arm, rng, 30)
+                ctx.set_source_rgb(*ink)
+            else:
+                _ink(ctx, arm, rng)
+            hx, hy = arm[-1]
+            _circle(ctx, hx, hy, 14, fill=(1, 1, 1), width=6, rng=rng)
+
+    arms_last = pose in ("cheer", "facepalm", "think")
+    if not arms_last:
+        draw_arms()
+
+    # head
+    if kind == "inner_shadow":           # hood around the head
+        ctx.set_source_rgb(0.12, 0.12, 0.14)
+        ctx.arc(cx, head_y + 4, head_r + 38, 0, 2 * math.pi); ctx.fill()
+        ctx.move_to(cx - 30, head_y - head_r - 30); ctx.line_to(cx + 10, head_y - head_r - 62)
+        ctx.line_to(cx + 45, head_y - head_r - 26); ctx.close_path(); ctx.fill()
+    _circle(ctx, cx, head_y, head_r, fill=(1, 1, 1), width=10, rng=rng)
+    if kind == "bookinggecko":           # cap
+        ctx.set_source_rgb(*accent)
+        ctx.arc(cx, head_y - 42, head_r - 12, math.pi, 2 * math.pi); ctx.fill()
+        ctx.rectangle(cx - 10, head_y - 58, head_r + 70, 20); ctx.fill()
+        ctx.set_source_rgb(*ink)
+
+    # face
+    ex = 38
+    ey = head_y - 10
+    look = {"thinking": (-6, -12), "smug": (4, 0)}.get(face, (0, 0))
+    for side in (-1, 1):
+        x = cx + side * ex
+        if blink or (face == "wink" and side == 1):
+            _ink(ctx, [(x - 16, ey), (x + 16, ey)], rng, 7)
+        elif face == "shocked":
+            _circle(ctx, x, ey, 22, fill=(1, 1, 1), width=6, rng=rng)
+            ctx.arc(x, ey, 8, 0, 2 * math.pi); ctx.set_source_rgb(*ink); ctx.fill()
+        else:
+            ctx.set_source_rgb(*ink)
+            ctx.arc(x + look[0], ey + look[1], 13 if face != "smug" else 10, 0, 2 * math.pi); ctx.fill()
+            ctx.set_source_rgb(1, 1, 1)
+            ctx.arc(x + look[0] + 4, ey + look[1] - 4, 4, 0, 2 * math.pi); ctx.fill()
+        ctx.set_source_rgb(*ink)
+        if face == "angry":
+            _ink(ctx, [(x - 24 * side, ey - 40), (x + 18 * side, ey - 22)], rng, 8)
+        elif face == "sad":
+            _ink(ctx, [(x - 20 * side, ey - 26), (x + 18 * side, ey - 38)], rng, 7)
+        elif face in ("thinking", "smug"):
+            _ink(ctx, [(x - 18, ey - 36 - 6 * side), (x + 18, ey - 36)], rng, 6)
+    if kind == "smart_biz":              # glasses
+        for side in (-1, 1):
+            ctx.new_path(); ctx.arc(cx + side * ex, ey, 30, 0, 2 * math.pi)
+            ctx.set_line_width(6); ctx.stroke()
+        _ink(ctx, [(cx - 8, ey - 2), (cx + 8, ey - 2)], rng, 6)
+    my = head_y + 50
+    if face in ("happy", "wink"):
+        ctx.new_path(); ctx.arc(cx, my - 20, 38, 0.15 * math.pi, 0.85 * math.pi); ctx.set_line_width(8); ctx.stroke()
+    elif face == "shocked":
+        _circle(ctx, cx, my, 20, fill=(0.25, 0.05, 0.05), width=7, rng=rng)
+    elif face == "sad":
+        ctx.new_path(); ctx.arc(cx, my + 25, 30, 1.2 * math.pi, 1.8 * math.pi); ctx.set_line_width(8); ctx.stroke()
+    elif face == "angry":
+        _ink(ctx, [(cx - 26, my + 4), (cx, my - 4), (cx + 26, my + 4)], rng, 8)
+    elif face == "smug":
+        _ink(ctx, [(cx - 20, my), (cx + 10, my + 4), (cx + 32, my - 12)], rng, 8)
+    else:
+        _ink(ctx, [(cx - 22, my), (cx + 22, my)], rng, 8)
+
+    if arms_last:
+        draw_arms()
+
+    if kind == "bookinggecko":           # little gecko buddy at the feet
+        gx, gy = cx + 175, foot_y - 40
+        ctx.set_source_rgb(0.18, 0.70, 0.44)
+        ctx.save(); ctx.translate(gx, gy); ctx.scale(1.6, 1.0); ctx.arc(0, 0, 32, 0, 2 * math.pi); ctx.restore(); ctx.fill()
+        ctx.arc(gx + 58, gy - 22, 24, 0, 2 * math.pi); ctx.fill()
+        ctx.set_line_width(14); ctx.move_to(gx - 48, gy + 5); ctx.curve_to(gx - 110, gy + 20, gx - 120, gy - 40, gx - 85, gy - 40); ctx.stroke()
+        ctx.set_source_rgb(1, 1, 1); ctx.arc(gx + 66, gy - 30, 9, 0, 2 * math.pi); ctx.fill()
+        ctx.set_source_rgb(*ink); ctx.arc(gx + 68, gy - 30, 4.5, 0, 2 * math.pi); ctx.fill()
+        ctx.set_line_width(4); ctx.new_path(); ctx.arc(gx + 62, gy - 16, 10, 0.1 * math.pi, 0.7 * math.pi); ctx.stroke()
+
+    buf = io.BytesIO(); surf.write_to_png(buf); buf.seek(0)
+    im = Image.open(buf).convert("RGBA")
+    if scale != 1.0:
+        im = im.resize((int(cw * scale), int(ch * scale)), Image.LANCZOS)
+    return im
+
+
+# ---------------------------------------------------------------- text + stickers
+def text_block(words: list[str], highlight: set[int], style: dict, max_w: int = 1000,
+               size: int = 120, align: str = "left") -> tuple[Image.Image, list[tuple]]:
+    """Big handwritten words with marker boxes behind highlighted ones.
+    Returns the full image and each word's box (for word-by-word pop-in)."""
+    f = font(style["title_font"], size)
+    gap, lh = int(size * 0.32), int(size * 1.28)
+    lines, cur, cw = [], [], 0
+    d0 = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    for i, w in enumerate(words):
+        ww = d0.textlength(w, font=f) + 40
+        if cur and cw + ww > max_w:
+            lines.append(cur); cur, cw = [], 0
+        cur.append((i, w, ww)); cw += ww + gap
+    if cur:
+        lines.append(cur)
+    tw = max(sum(x[2] for x in l) + gap * (len(l) - 1) for l in lines)
+    img = Image.new("RGBA", (int(tw) + 40, lh * len(lines) + 40), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    rng = random.Random(len(words))
+    boxes = []
+    ink = hexrgb(style["ink"])
+    for li, line in enumerate(lines):
+        lw = sum(x[2] for x in line) + gap * (len(line) - 1)
+        x = 20 + ((tw - lw) // 2 if align == "center" else 0)
+        y = 20 + li * lh
+        for i, w, ww in line:
+            if i in highlight:
+                col = hexrgb(style["marker"][rng.randrange(len(style["marker"]))])
+                pad = 10
+                d.rounded_rectangle((x - pad + rng.uniform(-4, 4), y + size * 0.10 + rng.uniform(-4, 4),
+                                     x + ww - 40 + pad + rng.uniform(-4, 4), y + size * 1.12 + rng.uniform(-3, 3)),
+                                    radius=14, fill=col + (255,))
+            d.text((x, y), w, font=f, fill=ink + (255,))
+            boxes.append((i, int(x - 14), int(y), int(x + ww - 24), int(y + lh)))
+            x += ww + gap
+    return img, boxes
+
+
+def sticker(src: Image.Image, max_side: int = 520, outline: int = 12, seed: int = 0) -> Image.Image:
+    """Turn an illustration into a die-cut sticker: drop the plain background,
+    add a thick white edge and a soft shadow."""
+    im = src.convert("RGBA")
+    im.thumbnail((max_side, max_side), Image.LANCZOS)
+    a = np.array(im)
+    if a[..., 3].min() == 255:            # no transparency: knock out near-white background
+        rgb = a[..., :3].astype(int)
+        corner = np.median(np.concatenate([rgb[:8, :8].reshape(-1, 3), rgb[-8:, -8:].reshape(-1, 3)]), 0)
+        dist = np.abs(rgb - corner).sum(-1)
+        if corner.min() > 200:
+            a[..., 3] = np.where(dist < 40, 0, 255).astype(np.uint8)
+    im = Image.fromarray(a)
+    alpha = im.split()[3]
+    pad = outline * 3
+    canvas = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
+    big = Image.new("L", canvas.size, 0); big.paste(alpha, (pad, pad))
+    edge = big.filter(ImageFilter.MaxFilter(outline * 2 + 1))
+    shadow = edge.filter(ImageFilter.GaussianBlur(10)).point(lambda v: int(v * 0.35))
+    canvas.paste((0, 0, 0, 255), (6, 10), shadow)
+    canvas.paste((255, 255, 255, 255), (0, 0), edge)
+    canvas.alpha_composite(im, (pad, pad))
+    return canvas.rotate(random.Random(seed).uniform(-6, 6), resample=Image.BICUBIC, expand=True)
+
+
+def doodle_card(label: str, style: dict, w: int = 460, h: int = 340) -> Image.Image:
+    """Fallback illustration when no picture is found: a hand-drawn card with the idea."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((10, 10, w - 10, h - 10), radius=28, fill=(255, 255, 255, 255),
+                        outline=hexrgb(style["ink"]) + (255,), width=8)
+    f = font(style["title_font"], 64)
+    words, lines, cur = label.split(), [], ""
+    for wd in words:
+        t = (cur + " " + wd).strip()
+        if d.textlength(t, font=f) > w - 70 and cur:
+            lines.append(cur); cur = wd
+        else:
+            cur = t
+    lines.append(cur)
+    y = h / 2 - len(lines) * 38
+    for ln in lines:
+        d.text((w / 2 - d.textlength(ln, font=f) / 2, y), ln, font=f, fill=hexrgb(style["ink"]) + (255,))
+        y += 76
+    return im
