@@ -97,8 +97,8 @@ channels:
     link: https://bookinggecko.com
     reel_cta: "TRY BOOKINGGECKO · LINK IN BIO"
     meta:                    # BookingGecko Facebook Page + Instagram (ids filled in during the Meta sign-in)
-      page_id: ""
-      instagram_id: ""
+      page_id: "1488986344292782"         # BookingGecko Facebook Page
+      instagram_id: "17841455224020080"   # @bookinggecko
       token_secret: META_BOOKINGGECKO_TOKEN
     models: ["Mr. Know A Little", "Ali Abdaal"]
     search_terms: ["how to start a cleaning business", "service business ideas", "how to get clients small business"]
