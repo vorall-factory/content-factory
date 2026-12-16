@@ -95,6 +95,11 @@ channels:
       in the outro. Never invent features or prices; describe it as handling bookings,
       scheduling, clients and payments.
     link: https://bookinggecko.com
+    reel_cta: "TRY BOOKINGGECKO · LINK IN BIO"
+    meta:                    # BookingGecko Facebook Page + Instagram (ids filled in during the Meta sign-in)
+      page_id: ""
+      instagram_id: ""
+      token_secret: META_BOOKINGGECKO_TOKEN
     models: ["Mr. Know A Little", "Ali Abdaal"]
     search_terms: ["how to start a cleaning business", "service business ideas", "how to get clients small business"]
     tone: friendly, funny, encouraging, very practical

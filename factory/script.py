@@ -41,6 +41,7 @@ Return JSON:
  "alt_titles": ["2 other title options"],
  "description": "3 short paragraphs for the YouTube description (no links, no hashtags)",
  "tags": ["12-18 search tags"],
+ "hashtags": ["8 Facebook/Instagram hashtags for THIS video: 3 broad popular ones for the niche, 5 specific to this topic, no spaces"],
  "thumb_text": "2 to 4 punchy words for the thumbnail",
  "thumb_face": one of {faces},
  "thumb_pose": one of {poses},

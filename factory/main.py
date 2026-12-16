@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from . import comments, google_io, pictures, render, script, thumb, trends, voice
+from . import comments, google_io, pictures, render, script, social, thumb, trends, voice
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -78,7 +78,8 @@ def description(ch: dict, s: dict, scenes: list[dict]) -> str:
     if len(chaps) >= 3:
         lines = ["0:00 Intro"] + [f"{int(t // 60)}:{int(t % 60):02d} {c}" for t, c in chaps if t >= 10]
         parts.append("Chapters\n" + "\n".join(lines))
-    parts.append(" ".join(ch.get("hashtags", [])))
+    vid_tags = ["#" + t.lstrip("#").replace(" ", "") for t in s.get("hashtags", [])][:3]
+    parts.append(" ".join(dict.fromkeys(vid_tags + ch.get("hashtags", []))))
     return "\n\n".join(p for p in parts if p)[:4900]
 
 
@@ -168,6 +169,20 @@ def run(args) -> int:
         if args.comments_preview:
             return 0
 
+    # ---- Instagram Reels waiting for their YouTube video to go public
+    if drive and not args.dry_run:
+        for ch in chans:
+            if not (ch.get("meta") and connected(ch) and social.Meta(ch).ready):
+                continue
+            try:
+                ef = engine_folder(drive, ch)
+                st = drive.read_json(ef, "state.json", {})
+                if st.get("reel_queue"):
+                    errors += social.run_queue(ch, st, drive)
+                    drive.write_json(ef, "state.json", st)
+            except Exception as e:
+                errors.append(f'{ch["name"]} reels: {e}')
+
     # ---- today's video (at most one a day across the factory)
     for ch in chans:
         slot = slot_today(ch, now)
@@ -203,6 +218,25 @@ def run(args) -> int:
                 "slot_day": day, "made": now.strftime("%Y%m%d_%H%M%S"), "video_id": vid,
                 "title": s["title"], "topic": s.get("topic", ""), "publish_at": pub.isoformat()})
             drive.write_json(ef, "state.json", state)       # recorded before anything else can fail
+            meta = social.Meta(ch)
+            if meta.ready:                                  # same video on Facebook + vertical Reel on Instagram
+                tags = s.get("hashtags", [])
+                if meta.page:
+                    try:
+                        meta.facebook_video(v["mp4"], s["title"], social.caption(ch, s["title"], tags, vid, False), pub)
+                        report.append(f"<p>📘 {ch['name']}: also scheduled on Facebook.</p>")
+                    except Exception as e:
+                        report.append(f"<p>⚠️ {ch['name']}: Facebook upload failed ({e}).</p>")
+                if meta.ig:
+                    try:
+                        reel = social.vertical(v["mp4"], ch, s["title"], os.path.join(work, "reel.mp4"))
+                        fid = drive.upload_file(reel, drive.ensure_folder("reels", ef))
+                        state.setdefault("reel_queue", []).append({
+                            "file_id": fid, "title": s["title"], "caption": social.caption(ch, s["title"], tags, vid, True),
+                            "post_after": (pub + dt.timedelta(minutes=10)).astimezone(dt.timezone.utc).isoformat()})
+                        drive.write_json(ef, "state.json", state)
+                    except Exception as e:
+                        report.append(f"<p>⚠️ {ch['name']}: Instagram Reel not prepared ({e}).</p>")
             try:
                 yt.set_thumbnail(vid, v["jpg"])
             except Exception as e:
