@@ -164,7 +164,9 @@ def run(args) -> int:
     # ---- today's video (at most one a day across the factory)
     for ch in chans:
         slot = slot_today(ch, now)
-        if not args.force and (slot is None or not connected(ch)):
+        if not connected(ch) and not args.dry_run:
+            continue
+        if not args.force and slot is None:
             continue
         work = tempfile.mkdtemp(prefix=ch["key"] + "_")
         try:
@@ -202,7 +204,8 @@ def run(args) -> int:
             report.append(f"<p>✅ <b>{ch['name']}</b>: “{s['title']}” scheduled for "
                           f"{pub.strftime('%a %b %d, %I:%M %p')} — "
                           f"<a href='https://studio.youtube.com/video/{vid}/edit'>review in Studio</a></p>")
-            break                                           # one factory video per run
+            if not args.force:
+                break                                       # one factory video per normal run
         except Exception as e:
             errors.append(f'{ch["name"]} video: {e}')
             traceback.print_exc()
