@@ -83,6 +83,20 @@ def description(ch: dict, s: dict, scenes: list[dict]) -> str:
     return "\n\n".join(p for p in parts if p)[:4900]
 
 
+def yt_tags(raw: list, ch: dict) -> list[str]:
+    """YouTube allows 500 characters of tags in total; no < or > characters."""
+    out, seen, total = [], set(), 0
+    for t in list(raw) + [ch["name"]]:
+        t = str(t).replace("<", "").replace(">", "").replace("#", "").strip()
+        if not t or t.lower() in seen or len(t) > 60:
+            continue
+        cost = len(t) + (2 if " " in t else 0) + 1
+        if total + cost > 480:
+            break
+        out.append(t); seen.add(t.lower()); total += cost
+    return out
+
+
 def pick_music(drive, ch: dict, work: str) -> str | None:
     """Optional quiet background music from the channel library's 'music' folder."""
     try:
@@ -211,7 +225,7 @@ def run(args) -> int:
             earliest = now + dt.timedelta(minutes=45)
             pub = slot if slot and slot > earliest else earliest
             meta = {"title": s["title"], "description": description(ch, s, v["scenes"]),
-                    "tags": [t for t in s.get("tags", []) if len(t) < 60][:18]}
+                    "tags": yt_tags(s.get("tags", []), ch)}
             vid = yt.upload(v["mp4"], meta, pub.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                             category_id="27")
             state.setdefault("history", []).append({
