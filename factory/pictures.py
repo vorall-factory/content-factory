@@ -37,7 +37,7 @@ def fetch(queries: list[str], style: dict, used: set[int], max_side: int = 460) 
     out = {}
     for q in dict.fromkeys(x for x in queries if x):
         pic = None
-        for kind in ("vector", "illustration"):
+        for kind in ("vector", "illustration", "photo"):     # real photo if no drawing fits
             hits = [h for h in _search(q, kind) if h["id"] not in used]
             if not hits:
                 continue
