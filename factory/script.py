@@ -61,13 +61,66 @@ Return JSON:
  ]
 }}
 Rules: about {scenes} scenes; use a sticker in roughly half the scenes; vary poses, faces and layouts;
-the very first scene is a hook that makes people stay; the last scene asks viewers to comment
+the very first scene is a hook that makes people stay;
+if the title or intro promises a number of items ("5 ways", "7 signs"), the script must have EXACTLY
+that many numbered chapters, and every mention of the count must use that same number; the last scene asks viewers to comment
 something specific. No hashtags, no emojis, no stage directions inside "say".
 """
 
 
 def _clean(s: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[*_#\[\]]", "", s or "")).strip()
+
+
+_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+          "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+          "nineteen", "twenty"]
+_CHAP = re.compile(r"^\s*(?:#|no\.?\s*|number\s+|step\s+|part\s+|sign\s+|tip\s+|rule\s+)?(\d{1,2})\s*[\.\):\-–—]?\s+", re.I)
+_COUNT = re.compile(r"(?<![\$\d.,])\b(\d{1,2}|" + "|".join(_WORDS[3:]) + r")\b(?![\d%x])", re.I)
+
+
+def _num(tok: str) -> int:
+    return int(tok) if tok.isdigit() else _WORDS.index(tok.lower())
+
+
+def _swap(text: str, old: int, new: int) -> str:
+    """Replace every mention of the count `old` (as digits or a word) with `new`, same style."""
+    def rep(m):
+        tok = m.group(1)
+        if _num(tok) != old:
+            return tok
+        if tok.isdigit():
+            return str(new)
+        w = _WORDS[new] if new < len(_WORDS) else str(new)
+        return w.capitalize() if tok[0].isupper() else w
+    return _COUNT.sub(rep, text or "")
+
+
+def fix_count(out: dict) -> int | None:
+    """Make the number promised in the title match the numbered chapters actually in the video
+    (e.g. title says 5 but there are 6 items -> title, thumbnail, description and the intro/outro
+    narration all say 6). Returns the old number when something was corrected."""
+    nums = [int(m.group(1)) for sc in out["scenes"] if (m := _CHAP.match(sc.get("chapter") or ""))]
+    n = len(set(nums))
+    m = _COUNT.search(out.get("title", ""))
+    if n < 2 or not m:
+        return None
+    old = _num(m.group(1))
+    if old == n or not 2 <= old <= 30:
+        return None
+    for k in ("title", "thumb_text", "description", "topic"):
+        if isinstance(out.get(k), str):
+            out[k] = _swap(out[k], old, n)
+    out["alt_titles"] = [_swap(a, old, n) for a in out.get("alt_titles") or [] if isinstance(a, str)]
+    inside = False                                  # narration outside the numbered items
+    for sc in out["scenes"]:
+        if sc.get("chapter"):
+            inside = bool(_CHAP.match(sc["chapter"]))
+        if not inside:
+            sc["say"] = _swap(sc["say"], old, n)
+            sc["words"] = [_swap(w, old, n) for w in sc["words"]]
+    print(f"[script] title promised {old} items but the video has {n}: fixed to {n}")
+    return old
 
 
 def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = "") -> dict:
@@ -100,4 +153,5 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
         raise RuntimeError(f"Script too short ({total} words for {minutes} min)")
     out["scenes"] = scenes
     out["title"] = _clean(out.get("title"))[:100]
+    fix_count(out)
     return out
