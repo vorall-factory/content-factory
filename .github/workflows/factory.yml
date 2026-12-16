@@ -1,5 +1,7 @@
 name: Content factory
 
+# NOTE: schedule changes must be committed by a person (jcg2227 via github.com), not a bot,
+# or GitHub silently skips the scheduled runs.
 on:
   schedule:
     - cron: "17 13 * * *"   # 8:17 AM New York (winter): comments + today's video
