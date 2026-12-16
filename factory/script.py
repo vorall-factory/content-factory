@@ -21,7 +21,13 @@ but every idea and sentence must be your own original work.
 {promo}
 Recent videos on this channel (do NOT repeat these topics or titles): {recent}
 
-Step 1. Pick ONE fresh video topic with big search demand that fits the channel.
+The most-viewed videos in this niche right now (proof of what people want to watch):
+{popular}
+
+Step 1. Pick ONE topic with proven demand: the same subject or question as one of the popular
+videos above (or a close twist on it) that this channel hasn't covered yet. Never boring or generic:
+it must make people curious enough to click. Give it a fresh angle and your own title; never copy
+a title, and write every line of the script yourself.
 Step 2. Write the full narration for a {minutes}-minute video: about {words} words in total.
 
 Visual style: minimal hand-drawn stick-figure explainer. One recurring stick-figure host
@@ -62,12 +68,12 @@ def _clean(s: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[*_#\[\]]", "", s or "")).strip()
 
 
-def write(ch: dict, recent: list[str], model: str, minutes: int) -> dict:
+def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = "") -> dict:
     words = minutes * WPM
     out = ask(PROMPT.format(
         name=ch["name"], niche=ch["niche"].strip(), tone=ch["tone"], models=", ".join(ch["models"]),
         promo=("Promotion rule: " + ch["promo"].strip()) if ch.get("promo") else "",
-        recent=recent[-30:] or "none yet", minutes=minutes, words=words, scenes=round(words / 32),
+        recent=recent[-30:] or "none yet", popular=popular or "(not available today; use what you know is popular)", minutes=minutes, words=words, scenes=round(words / 32),
         faces=FACES, poses=POSES), model)
     if not out or not out.get("scenes"):
         raise RuntimeError("Gemini did not return a script")

@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from . import comments, google_io, pictures, render, script, thumb, voice
+from . import comments, google_io, pictures, render, script, thumb, trends, voice
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -99,7 +99,13 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
     hist = state.setdefault("history", [])
     used = set(state.setdefault("pixabay_used", []))
     minutes = minutes or random.randint(*ch["minutes"])
-    s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes)
+    pop = ""
+    if connected(ch):
+        try:
+            pop = trends.as_text(trends.popular(yt_for(ch), ch))
+        except Exception as e:
+            print(f"[trends] skipped: {e}")
+    s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes, pop)
     scenes = s["scenes"]
     print(f'[factory] {ch["name"]}: "{s["title"]}" — {len(scenes)} scenes')
     wav = os.path.join(work, "voice.wav")

@@ -32,6 +32,7 @@ channels:
       hidden motives, why people act the way they do, how to protect yourself.
       Educational and protective, never teaching anyone to harm others.
     models: ["Deep Primate", "Psych2Go", "Rise Above Reality"]
+    search_terms: ["dark psychology", "manipulation tactics explained", "psychology of human behavior"]
     tone: curious, a little spooky, witty asides, never preachy
     hashtags: ["#psychology", "#darkpsychology", "#humanbehavior"]
 
@@ -58,6 +59,7 @@ channels:
       Business, entrepreneurship, money habits and side hustles explained in a fun,
       step-by-step way. Success while having fun.
     models: ["Mr. Know A Little", "The Swedish Investor", "Rise Above Reality"]
+    search_terms: ["how to start a business", "how to get rich", "side hustle ideas"]
     tone: upbeat, funny, practical, friend-explaining-over-coffee
     hashtags: ["#entrepreneur", "#business", "#sidehustle"]
 
@@ -91,5 +93,6 @@ channels:
       scheduling, clients and payments.
     link: https://bookinggecko.com
     models: ["Mr. Know A Little", "Ali Abdaal"]
+    search_terms: ["how to start a cleaning business", "service business ideas", "how to get clients small business"]
     tone: friendly, funny, encouraging, very practical
     hashtags: ["#smallbusiness", "#servicebusiness", "#bookinggecko"]
