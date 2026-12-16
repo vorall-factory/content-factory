@@ -106,7 +106,7 @@ def _esc(t: str) -> str:
     return t.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\u2019").replace("%", "\\%")
 
 
-def vertical(video: str, ch: dict, title: str, out: str, length: float = 75.0) -> str:
+def vertical(video: str, ch: dict, title: str, out: str, length: float = 75.0, cta: str | None = None) -> str:
     """9:16 Reel from the first ~75 s (the hook): video centred over a blurred copy,
     title on top, call to action at the bottom."""
     font = os.path.join(ROOT, "assets", "fonts", ch["style"]["title_font"])
@@ -119,7 +119,7 @@ def vertical(video: str, ch: dict, title: str, out: str, length: float = 75.0) -
             cur = (cur + " " + w).strip()
     lines.append(cur)
     lines = lines[:4]
-    cta = ch.get("reel_cta", "FULL VIDEO ON YOUTUBE")
+    cta = cta or ch.get("reel_cta", "FULL VIDEO ON YOUTUBE")
     draws = [f"drawtext=fontfile='{font}':text='{_esc(l)}':fontsize=86:fontcolor=white:"
              f"x=(w-text_w)/2:y={170 + i * 100}:borderw=6:bordercolor=black" for i, l in enumerate(lines)]
     draws.append(f"drawtext=fontfile='{font}':text='{_esc(cta)}':fontsize=66:fontcolor={ch['style']['marker'][0]}:"

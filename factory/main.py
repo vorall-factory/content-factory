@@ -83,6 +83,26 @@ def description(ch: dict, s: dict, scenes: list[dict]) -> str:
     return "\n\n".join(p for p in parts if p)[:4900]
 
 
+def short_meta(ch: dict, s: dict, vid: str) -> dict:
+    """Title/description for the YouTube Short cut from today's video."""
+    title = s["title"]
+    if len(title) > 90:
+        title = title[:89].rsplit(" ", 1)[0]
+    lines = [f"▶️ Watch the FULL video here 👉 https://youtu.be/{vid}",
+             s.get("description", "").strip().split("\n")[0][:300]]
+    if ch.get("link"):
+        lines.append(f"👉 Start free with BookingGecko: {ch['link']}")
+    vid_tags = ["#" + t.lstrip("#").replace(" ", "") for t in s.get("hashtags", [])][:3]
+    lines.append(" ".join(dict.fromkeys(["#shorts"] + vid_tags + ch.get("hashtags", [])[:3])))
+    # Short titles always end with #shorts
+    return {"title": title + " #shorts", "description": "\n\n".join(l for l in lines if l)[:4900],
+            "tags": yt_tags(s.get("tags", []), ch)}
+
+
+def short_cta(ch: dict) -> str:
+    return "WATCH THE FULL VIDEO"          # every Short pushes viewers to the long video
+
+
 def pick_voice(ch: dict, wanted: str | None, hist: list) -> str:
     """Gemini suggests the voice that fits the topic. The main voice stays the channel's
     signature: never more than one other voice in a row, and never the same other voice twice running."""
@@ -249,6 +269,17 @@ def run(args) -> int:
                 "title": s["title"], "topic": s.get("topic", ""), "publish_at": pub.isoformat(),
                 "voice": s.get("voice_used", ch["voice"])})
             drive.write_json(ef, "state.json", state)       # recorded before anything else can fail
+            try:                                            # vertical YouTube Short, 2 h after the full video
+                short = social.vertical(v["mp4"], ch, s["title"], os.path.join(work, "short.mp4"), cta=short_cta(ch))
+                spub = pub + dt.timedelta(hours=2)
+                sid = yt.upload(short, short_meta(ch, s, vid),
+                                spub.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                category_id="27", notify=False)
+                state["history"][-1]["short_id"] = sid
+                drive.write_json(ef, "state.json", state)
+                report.append(f"<p>📱 {ch['name']}: Short scheduled for {spub.strftime('%a %I:%M %p')}.</p>")
+            except Exception as e:
+                report.append(f"<p>⚠️ {ch['name']}: Short not posted ({e}).</p>")
             meta = social.Meta(ch)
             if meta.ready:                                  # same video on Facebook + vertical Reel on Instagram
                 tags = s.get("hashtags", [])
