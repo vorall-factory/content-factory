@@ -122,8 +122,8 @@ def run(args) -> int:
     report, errors = [], []
     drive = google_io.Drive() if os.environ.get("DRIVE_REFRESH_TOKEN") else None
     if drive is None and not (args.dry_run and args.force):
-        print("[factory] DRIVE_REFRESH_TOKEN missing")
-        return 1
+        print("[factory] not set up yet (DRIVE_REFRESH_TOKEN missing) - nothing to do")
+        return 0
 
     if args.check:
         for ch in cfg["channels"].values():
