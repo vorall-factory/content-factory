@@ -83,6 +83,19 @@ def description(ch: dict, s: dict, scenes: list[dict]) -> str:
     return "\n\n".join(p for p in parts if p)[:4900]
 
 
+def pick_voice(ch: dict, wanted: str | None, hist: list) -> str:
+    """Gemini suggests the voice that fits the topic. The main voice stays the channel's
+    signature: never more than one other voice in a row, and never the same other voice twice running."""
+    pool = ch.get("voices") or {}
+    main_v = ch["voice"]
+    if not wanted or wanted not in pool or wanted == main_v:
+        return main_v
+    last = [h.get("voice", main_v) for h in hist[-1:]]
+    if last and last[-1] != main_v:
+        return main_v
+    return wanted
+
+
 def yt_tags(raw: list, ch: dict) -> list[str]:
     """YouTube allows 500 characters of tags in total; no < or > characters."""
     out, seen, total = [], set(), 0
@@ -124,8 +137,11 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
     s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes, pop)
     scenes = s["scenes"]
     print(f'[factory] {ch["name"]}: "{s["title"]}" — {len(scenes)} scenes')
+    vname = pick_voice(ch, s.get("voice"), hist)
+    s["voice_used"] = vname
+    print(f"[voice] {vname}")
     wav = os.path.join(work, "voice.wav")
-    total = voice.narrate(scenes, ch["voice"], ch.get("voice_speed", 1.0), wav)
+    total = voice.narrate(scenes, vname, ch.get("voice_speed", 1.0) if vname == ch["voice"] else 1.0, wav)
     stickers = pictures.fetch([sc["sticker"] for sc in scenes], ch["style"], used)
     render.prepare(scenes, ch, stickers)
     mp4 = os.path.join(work, "video.mp4")
@@ -230,7 +246,8 @@ def run(args) -> int:
                             category_id="27")
             state.setdefault("history", []).append({
                 "slot_day": day, "made": now.strftime("%Y%m%d_%H%M%S"), "video_id": vid,
-                "title": s["title"], "topic": s.get("topic", ""), "publish_at": pub.isoformat()})
+                "title": s["title"], "topic": s.get("topic", ""), "publish_at": pub.isoformat(),
+                "voice": s.get("voice_used", ch["voice"])})
             drive.write_json(ef, "state.json", state)       # recorded before anything else can fail
             meta = social.Meta(ch)
             if meta.ready:                                  # same video on Facebook + vertical Reel on Instagram

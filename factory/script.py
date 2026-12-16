@@ -42,6 +42,7 @@ Return JSON:
  "description": "3 short paragraphs for the YouTube description (no links, no hashtags)",
  "tags": ["12-18 search tags"],
  "hashtags": ["8 Facebook/Instagram hashtags for THIS video: 3 broad popular ones for the niche, 5 specific to this topic, no spaces"],
+ "voice": one of {voices} — the narrator voice that best suits THIS topic and mood (use the main voice unless another clearly fits better),
  "thumb_text": "2 to 4 punchy words for the thumbnail",
  "thumb_face": one of {faces},
  "thumb_pose": one of {poses},
@@ -75,7 +76,8 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
         name=ch["name"], niche=ch["niche"].strip(), tone=ch["tone"], models=", ".join(ch["models"]),
         promo=("Promotion rule: " + ch["promo"].strip()) if ch.get("promo") else "",
         recent=recent[-30:] or "none yet", popular=popular or "(not available today; use what you know is popular)", minutes=minutes, words=words, scenes=round(words / 32),
-        faces=FACES, poses=POSES), model)
+        faces=FACES, poses=POSES,
+        voices="; ".join(f"{k} = {v}" for k, v in (ch.get("voices") or {ch["voice"]: "main"}).items())), model)
     if not out or not out.get("scenes"):
         raise RuntimeError("Gemini did not return a script")
     scenes = []
