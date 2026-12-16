@@ -35,6 +35,7 @@ def load_cfg() -> dict:
         ch["key"] = k
         ch.setdefault("timezone", cfg["timezone"])
         ch.setdefault("gemini_model", cfg["gemini_model"])
+        ch.setdefault("comments", cfg.get("comments", {}))
     return cfg
 
 
