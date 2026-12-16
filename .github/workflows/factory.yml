@@ -59,8 +59,11 @@ jobs:
       - name: Install
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg libcairo2 > /dev/null
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "torch<2.10" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
+          # an optional spaCy add-on that crashes on new PyTorch; Kokoro doesn't need it
+          pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
+          python -c "import spacy; spacy.load" && echo "voice tools OK"
       - name: Run
         run: |
           ARGS=""
