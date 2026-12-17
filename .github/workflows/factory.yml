@@ -6,11 +6,12 @@ on:
   schedule:
     - cron: "17 13 * * *"   # 8:17 AM New York (winter): comments + today's video
     - cron: "43 16 * * *"   # 11:43 AM: 2nd video on 2-video days, or a retry (skips if already done)
-    - cron: "11 18 * * *"   # 1:11 PM: last try if an earlier run failed (skips if already done)
+    - cron: "11 18 * * *"   # 1:11 PM: 3rd video on 3-video days (Mon, Sat), or a retry
+    - cron: "37 20 * * *"   # 3:37 PM: last try if an earlier run failed (skips if already done)
   workflow_dispatch:
     inputs:
       channel:
-        description: "Only this channel (inner_shadow, smart_biz, bookinggecko); empty = all"
+        description: "Only this channel (inner_shadow, smart_biz, bookinggecko, jomimi); empty = all"
         default: ""
       force:
         description: "Make a video now even if there's no slot today"
@@ -48,6 +49,7 @@ jobs:
       PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
       YT_INNER_SHADOW_REFRESH_TOKEN: ${{ secrets.YT_INNER_SHADOW_REFRESH_TOKEN }}
       YT_SMART_BIZ_REFRESH_TOKEN: ${{ secrets.YT_SMART_BIZ_REFRESH_TOKEN }}
+      YT_JOMIMI_REFRESH_TOKEN: ${{ secrets.YT_JOMIMI_REFRESH_TOKEN }}
       YT_BOOKINGGECKO_REFRESH_TOKEN: ${{ secrets.YT_BOOKINGGECKO_REFRESH_TOKEN }}
       META_BOOKINGGECKO_TOKEN: ${{ secrets.META_BOOKINGGECKO_TOKEN }}
     steps:
