@@ -5,7 +5,8 @@ name: Content factory
 on:
   schedule:
     - cron: "17 13 * * *"   # 8:17 AM New York (winter): comments + today's video
-    - cron: "43 16 * * *"   # backup try if the first run failed (skips if already done)
+    - cron: "43 16 * * *"   # 11:43 AM: 2nd video on 2-video days, or a retry (skips if already done)
+    - cron: "11 18 * * *"   # 1:11 PM: last try if an earlier run failed (skips if already done)
   workflow_dispatch:
     inputs:
       channel:
