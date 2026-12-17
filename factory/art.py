@@ -46,6 +46,22 @@ def paper(style: dict, seed: int = 0) -> Image.Image:
     v = 1 - 0.10 * (((x - W / 2) / (W / 2)) ** 2 + ((y - H / 2) / (H / 2)) ** 2)
     img *= v[..., None]
     out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    if style.get("rays"):                    # soft pop-art sunburst + halftone dots (JOMIMI look)
+        ray = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(ray)
+        c2 = hexrgb(style["rays"]) + (70,)
+        ox, oy, n = W / 2, H * 0.42, 28
+        for i in range(0, n, 2):
+            a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+            d.polygon([(ox, oy), (ox + 3000 * math.cos(a0), oy + 3000 * math.sin(a0)),
+                       (ox + 3000 * math.cos(a1), oy + 3000 * math.sin(a1))], fill=c2)
+        dot = hexrgb(style.get("dots", style["rays"])) + (90,)
+        for yy in range(0, H, 26):
+            for xx in range(0, W, 26):
+                r = (math.hypot(xx - ox, (yy - oy) * 1.5) / 1300) ** 2 * 6
+                if r > 1:
+                    d.ellipse((xx - r, yy - r, xx + r, yy + r), fill=dot)
+        out = Image.alpha_composite(out.convert("RGBA"), ray).convert("RGB")
     if style.get("floor"):
         d = ImageDraw.Draw(out)
         fy = int(H * 0.80)
@@ -82,6 +98,18 @@ def _ink(ctx, pts, rng, width=9):
     ctx.stroke()
 
 
+SKIN, SHIRT, JEANS, SHOE, HAIR = (0.96, 0.78, 0.62), (0.86, 0.20, 0.22), (0.22, 0.36, 0.62), (0.12, 0.12, 0.12), (0.42, 0.27, 0.15)
+
+
+def _limb(ctx, pts, rng, color, width):
+    """Cartoon limb: dark outline with a colored fill stroke on top."""
+    ctx.set_source_rgb(0.08, 0.08, 0.08)
+    _ink(ctx, pts, rng, width + 9)
+    ctx.set_source_rgb(*color)
+    _ink(ctx, pts, rng, width)
+    ctx.set_source_rgb(0.08, 0.08, 0.08)
+
+
 def _circle(ctx, x, y, r, fill=None, width=9, rng=None):
     ctx.new_path()
     n = 36
@@ -114,14 +142,29 @@ def mascot(kind: str, pose: str = "stand", face: str = "happy", blink: bool = Fa
     ctx.set_source_rgb(*ink)
 
     # legs
-    if pose == "walk":
+    if kind == "jomimi":                 # full-color cartoon: jeans + shoes
+        if pose == "walk":
+            legs = [[(cx - 20, hip_y), (cx - 45, hip_y + 130), (cx - 95, foot_y - 8)],
+                    [(cx + 20, hip_y), (cx + 45, hip_y + 140), (cx + 70, foot_y - 8)]]
+        else:
+            legs = [[(cx - 24, hip_y), (cx - 30, hip_y + 150), (cx - 45, foot_y - 8)],
+                    [(cx + 24, hip_y), (cx + 30, hip_y + 150), (cx + 45, foot_y - 8)]]
+        for lg in legs:
+            _limb(ctx, lg, rng, JEANS, 30)
+            fx, fy = lg[-1]
+            d = -1 if fx < cx else 1
+            ctx.save(); ctx.translate(fx + d * 18, fy + 6); ctx.scale(1.7, 1.0)
+            ctx.arc(0, 0, 20, 0, 2 * math.pi); ctx.restore()
+            ctx.set_source_rgb(*SHOE); ctx.fill()
+    elif pose == "walk":
         _ink(ctx, [(cx, hip_y), (cx - 40, hip_y + 130), (cx - 95, foot_y)], rng)
         _ink(ctx, [(cx, hip_y), (cx + 45, hip_y + 140), (cx + 70, foot_y)], rng)
     else:
         _ink(ctx, [(cx, hip_y), (cx - 22, hip_y + 150), (cx - 55, foot_y)], rng)
         _ink(ctx, [(cx, hip_y), (cx + 22, hip_y + 150), (cx + 55, foot_y)], rng)
     for fx in ((cx - 55, cx - 95) if pose != "walk" else (cx - 95, cx - 135)), ((cx + 55, cx + 95) if pose != "walk" else (cx + 70, cx + 110)):
-        _ink(ctx, [(fx[0], foot_y), (fx[1], foot_y + 2)], rng, 11)
+        if kind != "jomimi":
+            _ink(ctx, [(fx[0], foot_y), (fx[1], foot_y + 2)], rng, 11)
 
     # body (+ outfit)
     if kind == "inner_shadow":           # dark hoodie body
@@ -136,6 +179,18 @@ def mascot(kind: str, pose: str = "stand", face: str = "happy", blink: bool = Fa
         ctx.set_source_rgb(*accent)                                   # red drawstrings
         _ink(ctx, [(cx - 18, neck_y + 20), (cx - 22, neck_y + 90)], rng, 5)
         _ink(ctx, [(cx + 18, neck_y + 20), (cx + 22, neck_y + 90)], rng, 5)
+        ctx.set_source_rgb(*ink)
+    elif kind == "jomimi":               # t-shirt torso
+        ctx.new_path()
+        ctx.move_to(cx - 52, neck_y - 2)
+        ctx.curve_to(cx - 82, neck_y + 8, cx - 84, neck_y + 50, cx - 70, hip_y + 8)
+        ctx.line_to(cx + 70, hip_y + 8)
+        ctx.curve_to(cx + 84, neck_y + 50, cx + 82, neck_y + 8, cx + 52, neck_y - 2)
+        ctx.close_path()
+        ctx.set_source_rgb(*SHIRT); ctx.fill_preserve()
+        ctx.set_source_rgb(*ink); ctx.set_line_width(8); ctx.stroke()
+        ctx.set_source_rgb(1, 1, 1)                                   # little logo star
+        ctx.arc(cx + 30, neck_y + 70, 12, 0, 2 * math.pi); ctx.fill()
         ctx.set_source_rgb(*ink)
     else:
         _ink(ctx, [(cx, neck_y), (cx + rng.normal(0, 3), hip_y)], rng, 10)
@@ -165,10 +220,15 @@ def mascot(kind: str, pose: str = "stand", face: str = "happy", blink: bool = Fa
                 ctx.set_source_rgb(0.12, 0.12, 0.14)
                 _ink(ctx, arm, rng, 30)
                 ctx.set_source_rgb(*ink)
+            elif kind == "jomimi":           # short sleeve + skin forearm
+                arm = [(arm[0][0] + (-55 if arm[1][0] < cx else 55), arm[0][1] + 8)] + arm[1:]
+                _limb(ctx, arm[1:], rng, SKIN, 18)
+                _limb(ctx, arm[:2], rng, SHIRT, 30)
             else:
                 _ink(ctx, arm, rng)
             hx, hy = arm[-1]
-            _circle(ctx, hx, hy, 14, fill=(1, 1, 1), width=6, rng=rng)
+            _circle(ctx, hx, hy, 16 if kind == "jomimi" else 14,
+                    fill=SKIN if kind == "jomimi" else (1, 1, 1), width=6, rng=rng)
 
     arms_last = pose in ("cheer", "facepalm", "think")
     if not arms_last:
@@ -180,7 +240,27 @@ def mascot(kind: str, pose: str = "stand", face: str = "happy", blink: bool = Fa
         ctx.arc(cx, head_y + 4, head_r + 38, 0, 2 * math.pi); ctx.fill()
         ctx.move_to(cx - 30, head_y - head_r - 30); ctx.line_to(cx + 10, head_y - head_r - 62)
         ctx.line_to(cx + 45, head_y - head_r - 26); ctx.close_path(); ctx.fill()
-    _circle(ctx, cx, head_y, head_r, fill=(1, 1, 1), width=10, rng=rng)
+    if kind == "jomimi":                 # ears
+        for side in (-1, 1):
+            _circle(ctx, cx + side * (head_r - 2), head_y + 8, 20, fill=SKIN, width=7, rng=rng)
+    _circle(ctx, cx, head_y, head_r, fill=SKIN if kind == "jomimi" else (1, 1, 1), width=10, rng=rng)
+    if kind == "jomimi":                 # wild spiky brown hair: solid cap above the eyes + spikes
+        band = 42                                                     # hair bottom edge above the eyes
+        a0 = math.pi + math.asin(band / (head_r + 6))
+        a1 = 3 * math.pi - a0
+        ctx.new_path()
+        ctx.move_to(cx + (head_r + 6) * math.cos(a0), head_y - band)
+        spikes = 9
+        for k in range(spikes):
+            mid = a0 + (k + 0.5) * (a1 - a0) / spikes
+            end = a0 + (k + 1) * (a1 - a0) / spikes
+            r_out = head_r + 50 + (20 if k % 2 else 0) + rng.normal(0, 4)
+            ctx.line_to(cx + r_out * math.cos(mid), head_y + r_out * math.sin(mid))
+            ctx.line_to(cx + (head_r + 12) * math.cos(end), head_y + (head_r + 12) * math.sin(end))
+        ctx.line_to(cx + (head_r + 6) * math.cos(a1), head_y - band)
+        ctx.close_path()
+        ctx.set_source_rgb(*HAIR); ctx.fill_preserve()
+        ctx.set_source_rgb(*ink); ctx.set_line_width(7); ctx.stroke()
     if kind == "bookinggecko":           # cap
         ctx.set_source_rgb(*accent)
         ctx.arc(cx, head_y - 42, head_r - 12, math.pi, 2 * math.pi); ctx.fill()
@@ -228,6 +308,12 @@ def mascot(kind: str, pose: str = "stand", face: str = "happy", blink: bool = Fa
         _ink(ctx, [(cx - 20, my), (cx + 10, my + 4), (cx + 32, my - 12)], rng, 8)
     else:
         _ink(ctx, [(cx - 22, my), (cx + 22, my)], rng, 8)
+
+    if kind == "jomimi":                 # rosy cheeks
+        ctx.set_source_rgba(0.95, 0.45, 0.45, 0.55)
+        for side in (-1, 1):
+            ctx.arc(cx + side * 62, head_y + 28, 16, 0, 2 * math.pi); ctx.fill()
+        ctx.set_source_rgb(*ink)
 
     if arms_last:
         draw_arms()

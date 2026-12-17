@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from . import comments, google_io, pictures, render, script, social, thumb, trends, voice
+from . import research, comments, google_io, pictures, render, script, social, thumb, trends, voice
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -73,11 +73,14 @@ def slot_today(ch: dict, now: dt.datetime) -> dt.datetime | None:
 def description(ch: dict, s: dict, scenes: list[dict]) -> str:
     parts = [s.get("description", "").strip()]
     if ch.get("link"):
-        parts.append(f"👉 Run your service business with BookingGecko (start free): {ch['link']}")
+        parts.append(ch.get("link_line", "👉 Run your service business with BookingGecko (start free): {link}")
+                     .format(link=ch["link"]))
     chaps = [(sc["start"], sc["chapter"]) for sc in scenes if sc.get("chapter")]
     if len(chaps) >= 3:
         lines = ["0:00 Intro"] + [f"{int(t // 60)}:{int(t % 60):02d} {c}" for t, c in chaps if t >= 10]
         parts.append("Chapters\n" + "\n".join(lines))
+    if s.get("sources"):                     # facts-only channels list the pages they used
+        parts.append(s["sources"])
     vid_tags = ["#" + t.lstrip("#").replace(" ", "") for t in s.get("hashtags", [])][:3]
     parts.append(" ".join(dict.fromkeys(vid_tags + ch.get("hashtags", []))))
     return "\n\n".join(p for p in parts if p)[:4900]
@@ -91,7 +94,7 @@ def short_meta(ch: dict, s: dict, vid: str) -> dict:
     lines = [f"▶️ Watch the FULL video here 👉 https://youtu.be/{vid}",
              s.get("description", "").strip().split("\n")[0][:300]]
     if ch.get("link"):
-        lines.append(f"👉 Start free with BookingGecko: {ch['link']}")
+        lines.append(ch.get("short_link_line", "👉 Start free with BookingGecko: {link}").format(link=ch["link"]))
     vid_tags = ["#" + t.lstrip("#").replace(" ", "") for t in s.get("hashtags", [])][:3]
     lines.append(" ".join(dict.fromkeys(["#shorts"] + vid_tags + ch.get("hashtags", [])[:3])))
     # Short titles always end with #shorts
@@ -154,7 +157,14 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
             pop = trends.as_text(trends.popular(yt_for(ch), ch))
         except Exception as e:
             print(f"[trends] skipped: {e}")
-    s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes, pop)
+    if ch.get("facts_only"):                 # online-facts channels (JOMIMI): research first
+        data = research.gather(ch, [h["title"] for h in hist], pop, ch["gemini_model"])
+        ch_w = dict(ch, promo=research.facts_rule(data) + "\n" + (ch.get("promo") or ""))
+        s = script.write(ch_w, [h["title"] for h in hist], ch["gemini_model"], minutes, pop)
+        research.fact_check(s, data, ch["gemini_model"])
+        s["sources"] = research.sources_text(data)
+    else:
+        s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes, pop)
     scenes = s["scenes"]
     print(f'[factory] {ch["name"]}: "{s["title"]}" — {len(scenes)} scenes')
     vname = pick_voice(ch, s.get("voice"), hist)
@@ -179,6 +189,13 @@ def run(args) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     report, errors = [], []
     drive = google_io.Drive() if os.environ.get("DRIVE_REFRESH_TOKEN") else None
+    if drive:                                # new channels: library folder made automatically
+        for c in (cfg["channels"].values() if isinstance(cfg["channels"], dict) else cfg["channels"]):
+            if not c.get("drive_folder"):
+                try:
+                    c["drive_folder"] = drive.ensure_folder(c.get("drive_name", c["name"]), "root")
+                except Exception as e:
+                    print(f"[drive] could not make a folder for {c['name']}: {e}")
     if drive is None and not (args.dry_run and args.force):
         print("[factory] not set up yet (DRIVE_REFRESH_TOKEN missing) - nothing to do")
         return 0
