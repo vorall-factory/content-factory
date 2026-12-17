@@ -60,7 +60,7 @@ def _grounded(prompt: str, model: str) -> tuple[str, list[dict]]:
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         return "", []
-    for m in dict.fromkeys([model, "gemini-flash-latest", "gemini-2.5-flash"]):
+    for m in dict.fromkeys([model, "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest"]):
         for attempt in range(3):
             try:
                 r = requests.post(URL.format(model=m), params={"key": key}, timeout=300, json={
@@ -80,6 +80,12 @@ def _grounded(prompt: str, model: str) -> tuple[str, list[dict]]:
                 srcs = [{"title": c["web"].get("title", ""), "url": c["web"].get("uri", "")}
                         for c in chunks if c.get("web", {}).get("uri")]
                 return text, srcs
+            except requests.exceptions.RequestException as e:   # timeout: wait and retry same model
+                print(f"[research] {m}: {str(e).replace(key, '***')[:200]}")
+                if attempt < 2:
+                    time.sleep(30 * (attempt + 1))
+                    continue
+                break
             except Exception as e:
                 print(f"[research] {m}: {str(e).replace(key, '***')[:200]}")
                 break

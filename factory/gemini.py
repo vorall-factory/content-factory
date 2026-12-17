@@ -15,7 +15,7 @@ def ask(prompt: str, model: str = "gemini-flash-latest", temperature: float = 1.
     if not key:
         return None
     errors = []
-    for m in dict.fromkeys([model, "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]):
+    for m in dict.fromkeys([model, "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest"]):
         last = None
         for attempt in range(4):
             try:
@@ -33,6 +33,12 @@ def ask(prompt: str, model: str = "gemini-flash-latest", temperature: float = 1.
                     continue
                 r.raise_for_status()
                 return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+            except requests.exceptions.RequestException as e:   # timeout / dropped connection
+                last = f"{m}: {e}".replace(key, "***")
+                if attempt < 3:
+                    time.sleep(30 * (attempt + 1))      # Google busy: wait, then try the same model again
+                    continue
+                break
             except Exception as e:
                 last = f"{m}: {e}".replace(key, "***")
                 if attempt < 3 and "JSON" in str(e):
