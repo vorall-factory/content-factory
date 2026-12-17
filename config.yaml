@@ -8,7 +8,7 @@ review_hours: 3            # upload this many hours before it goes public (sched
 alert_email: jimmy@voralltech.com
 comments:                  # replies on every channel, twice a week (saves GitHub minutes)
   days: ["Mon", "Thu"]
-  max_per_day: 60
+  max_per_day: 30
 
 channels:
   inner_shadow:
