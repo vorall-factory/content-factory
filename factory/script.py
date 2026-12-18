@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import re
 
+from . import art
 from .art import FACES, POSES
+from .visuals import SETTINGS
 from .gemini import ask
 
 WPM = 150   # Kokoro reads about 150 words a minute
@@ -65,6 +67,24 @@ the very first scene is a hook that makes people stay;
 if the title or intro promises a number of items ("5 ways", "7 signs"), the script must have EXACTLY
 that many numbered chapters, and every mention of the count must use that same number; the last scene asks viewers to comment
 something specific. No hashtags, no emojis, no stage directions inside "say".
+{visuals}"""
+
+VISUALS = """
+STORY VISUALS (this channel): scenes may also carry these optional keys.
+ "visual": null, or ONE of these, drawn full screen instead of the big words (use in about 1 scene in 6,
+   only when the narration says those exact dates / numbers / places):
+   {{"type": "timeline", "title": "short title", "items": [{{"label": "1987", "text": "Red Bull launches in Austria"}}, ...]}}  (2-5 items, text max 6 words)
+   {{"type": "bars", "title": "short title", "unit": "B" or "M" or "%" or "", "money": true|false,
+     "note": "approx. / what the unit means", "items": [{{"label": "2019", "value": 7.5}}, ...]}}  (2-6 items, plain numbers)
+   {{"type": "map", "title": "short title", "stops": [{{"label": "1987 AUSTRIA", "lat": 47.5, "lon": 14.0}}, ...]}}  (1-4 stops, in story order)
+ "setting": "" or one of {settings}: a simple place drawn behind the host when the story is somewhere
+   (e.g. "garage" for a company started in a garage). Keep the same setting for a few scenes in a row.
+ "person": null, or {{"name": "ELON MUSK", "look": {{"skin": one of {skins}, "hair": one of {hairs},
+   "hair_style": one of {hair_styles}, "outfit": one of {outfits}, "color": one of {colors},
+   "glasses": true|false, "beard": true|false}}}} when a real person is the one acting in that scene: a generic
+   cartoon character with their NAME on a tag is drawn instead of the host. The look is plain traits only
+   (never try to copy a real face); give each person ONE look and reuse it every time they appear; use the
+   host (person null) for explaining and jokes.
 """
 
 
@@ -130,7 +150,10 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
         promo=("Promotion rule: " + ch["promo"].strip()) if ch.get("promo") else "",
         recent=recent[-30:] or "none yet", popular=popular or "(not available today; use what you know is popular)", minutes=minutes, words=words, scenes=round(words / 32),
         faces=FACES, poses=POSES,
-        voices="; ".join(f"{k} = {v}" for k, v in (ch.get("voices") or {ch["voice"]: "main"}).items())), model)
+        voices="; ".join(f"{k} = {v}" for k, v in (ch.get("voices") or {ch["voice"]: "main"}).items()),
+        visuals=VISUALS.format(settings=SETTINGS, skins=list(art.SKINS), hairs=list(art.HAIRS),
+                               hair_styles=art.HAIR_STYLES, outfits=art.OUTFITS, colors=list(art.COLORS))
+        if ch.get("visuals") else ""), model)
     if not out or not out.get("scenes"):
         raise RuntimeError("Gemini did not return a script")
     scenes = []
@@ -147,6 +170,11 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
             "face": sc.get("face") if sc.get("face") in FACES else "happy",
             "sticker": _clean(sc.get("sticker"))[:40],
             "layout": sc.get("layout") if sc.get("layout") in ("left", "right", "center") else "left",
+            **({"visual": sc["visual"] if isinstance(sc.get("visual"), dict) else None,
+                "setting": sc.get("setting") if sc.get("setting") in SETTINGS else "",
+                "person": ({"name": _clean(sc["person"].get("name"))[:30], "look": art.person_look(sc["person"].get("look"))}
+                           if isinstance(sc.get("person"), dict) and _clean(sc["person"].get("name")) else None)}
+               if ch.get("visuals") else {}),
         })
     total = sum(len(s["say"].split()) for s in scenes)
     if total < words * min_ratio:

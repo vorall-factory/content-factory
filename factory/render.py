@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import art, voice
+from . import art, visuals, voice
 
 W, H = art.W, art.H
 
@@ -120,8 +120,10 @@ def prepare(scenes: list[dict], ch: dict, stickers: dict) -> list[dict]:
     for i, sc in enumerate(scenes):
         right = sc["layout"] == "right"
         ms = 0.88 if sc["layout"] != "center" else 0.70
-        m = art.mascot(ch["mascot"], sc["pose"], sc["face"], scale=ms, seed=i, accent=accent)
-        b = art.mascot(ch["mascot"], sc["pose"], sc["face"], blink=True, scale=ms, seed=i, accent=accent)
+        person = sc.get("person")                      # story channels: a named generic character instead of the host
+        kind, look = ("person", person["look"]) if person else (ch["mascot"], None)
+        m = art.mascot(kind, sc["pose"], sc["face"], scale=ms, seed=i, accent=accent, look=look)
+        b = art.mascot(kind, sc["pose"], sc["face"], blink=True, scale=ms, seed=i, accent=accent, look=look)
         if right:
             m, b = m.transpose(Image.FLIP_LEFT_RIGHT), b.transpose(Image.FLIP_LEFT_RIGHT)
         sc["_m"], sc["_mb"] = _rgba(m), _rgba(b)
@@ -134,6 +136,17 @@ def prepare(scenes: list[dict], ch: dict, stickers: dict) -> list[dict]:
         else:
             sc["_mx"] = W // 2 - m.width // 2
         sc["_my"] = foot - m.height
+        if person:
+            sc["_name"] = visuals.name_tag(person["name"], style)
+        if sc.get("setting"):
+            bgx = visuals.setting(sc["setting"], floor_y, "left" if right else "right")
+            if bgx is not None:
+                sc["_bgx"] = bgx
+                if sc["layout"] == "center":           # keep the host clear of the drawing
+                    sc["_mx"] = 120
+        stg = visuals.stages(sc.get("visual"), style)
+        if stg:
+            sc["_v"] = stg
         # big words
         maxw = 1050 if sc["layout"] != "center" else 1500
         timg, boxes = art.text_block(sc["words"], set(sc["hl"]), style, max_w=maxw,
@@ -205,10 +218,26 @@ def frame_at(t: float, sc: dict, bg: np.ndarray, caps: Captions, idx: int) -> np
             ci = _scaled(c, s)
             paste(f, ci, (W - ci.shape[1]) // 2, (H - ci.shape[0]) // 2 - 60)
         return f
+    if "_bgx" in sc:
+        paste(f, sc["_bgx"], 0, 0)
     if "_tag" in sc:
         paste(f, sc["_tag"], 30, 24)
     off = voice.CARD if "_c" in sc else 0.0
     lt2 = lt - off
+    if "_v" in sc:                                     # timeline / bars / map, revealed step by step
+        stg = sc["_v"]
+        span = max(0.6, (sc.get("end", sc["start"] + 4) - sc["start"] - off) * 0.8 / len(stg))
+        k = min(len(stg) - 1, max(0, int(lt2 / span)))
+        img = stg[k]
+        if k == 0 and lt2 < 0.3:
+            img2 = _scaled(img, pop(lt2 + 0.02, 0.3))
+            paste(f, img2, (W - img2.shape[1]) // 2, (H - img2.shape[0]) // 2)
+        else:
+            paste(f, img, 0, 0)
+        cap = caps.draw(sc["wt"], t)
+        if cap is not None:
+            paste(f, cap, (W - cap.shape[1]) // 2, H - 128)
+        return f
     # mascot: pop in, gentle bob while speaking, blink now and then
     speaking = any(s <= t <= e for _, s, e in sc["wt"])
     s = pop(lt2 + 0.05, 0.25) if lt2 < 0.3 else 1.0
@@ -220,6 +249,9 @@ def frame_at(t: float, sc: dict, bg: np.ndarray, caps: Captions, idx: int) -> np
         paste(f, mm, sc["_mx"] + (m.shape[1] - mm.shape[1]) // 2, sc["_my"] + (m.shape[0] - mm.shape[0]) + int(bob))
     else:
         paste(f, m, sc["_mx"], sc["_my"] + int(bob))
+    if "_name" in sc and s > 0.5:                      # who this character is
+        nt = sc["_name"]
+        paste(f, nt, sc["_mx"] + (m.shape[1] - nt.shape[1]) // 2, max(10, sc["_my"] + int(bob) + int(95 * m.shape[0] / 900) - nt.shape[0]))
     # sticker drops in with a bounce and a little wobble
     if "_s" in sc:
         st0 = sc["start"] + off + 0.45

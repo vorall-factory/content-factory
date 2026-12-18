@@ -1,0 +1,1 @@
+countries.json: country outlines from Natural Earth (public domain), via the world-atlas package (ISC license).
