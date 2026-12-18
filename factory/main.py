@@ -30,6 +30,15 @@ DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 PER_RUN = 2   # videos per normal run (each takes about 25-35 min to make)
 
 
+SHARED_KEY = os.environ.get("GEMINI_API_KEY", "")
+
+
+def use_key(ch: dict):
+    """Each channel can have its own Gemini key (secret GEMINI_API_KEY_<CHANNEL>, e.g. GEMINI_API_KEY_JOMIMI),
+    from its own Google project, so channels don't share one free daily limit. Else the shared key."""
+    os.environ["GEMINI_API_KEY"] = os.environ.get(f"GEMINI_API_KEY_{ch['key'].upper()}") or SHARED_KEY
+
+
 def load_cfg() -> dict:
     cfg = yaml.safe_load(open(os.path.join(ROOT, "config.yaml")))
     for k, ch in cfg["channels"].items():
@@ -228,6 +237,7 @@ def run(args) -> int:
     # ---- comments on every connected channel
     if not args.channel or args.comments_preview:
         for ch in chans:
+            use_key(ch)
             if not connected(ch):
                 continue
             try:
@@ -262,6 +272,7 @@ def run(args) -> int:
     # ---- today's videos: every channel posts daily, so each run makes up to 2 (4 runs a day = room for retries)
     made = 0
     for ch in chans:
+        use_key(ch)
         slot = slot_today(ch, now)
         if not connected(ch) and not args.dry_run:
             continue
