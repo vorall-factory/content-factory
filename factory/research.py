@@ -129,7 +129,7 @@ Reply JSON: {{"topic": "...", "angle": "the surprising hook in one sentence",
   "articles": ["exact English Wikipedia article title", "...2 to 4 titles, the main one first"]}}"""
 
 WIKI_FACTS = """Below is the text of Wikipedia articles about: {topic}
-Using ONLY this text (nothing from memory), collect 15 to 25 specific, checkable facts for a video
+Using ONLY this text (nothing from memory), collect 25 to 40 specific, checkable facts for a long video
 with this hook: {angle}
 Facts are names, dates, amounts, what happened, who said what. Mark points the text says are
 unclear or disputed as disputed.

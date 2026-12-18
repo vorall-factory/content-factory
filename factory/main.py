@@ -160,7 +160,15 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
     if ch.get("facts_only"):                 # online-facts channels (JOMIMI): research first
         data = research.gather(ch, [h["title"] for h in hist], pop, ch["gemini_model"])
         ch_w = dict(ch, promo=research.facts_rule(data) + "\n" + (ch.get("promo") or ""))
-        s = script.write(ch_w, [h["title"] for h in hist], ch["gemini_model"], minutes, pop)
+        # Facts-only scripts run shorter (they can't pad with made-up details): accept half the
+        # target length, and ask once more before giving up.
+        try:
+            s = script.write(ch_w, [h["title"] for h in hist], ch["gemini_model"], minutes, pop, min_ratio=0.5)
+        except RuntimeError as e:
+            if "too short" not in str(e):
+                raise
+            print(f"[factory] {e}: asking again")
+            s = script.write(ch_w, [h["title"] for h in hist], ch["gemini_model"], minutes, pop, min_ratio=0.5)
         research.fact_check(s, data, ch["gemini_model"])
         s["sources"] = research.sources_text(data)
     else:

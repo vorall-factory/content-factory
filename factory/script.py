@@ -123,7 +123,7 @@ def fix_count(out: dict) -> int | None:
     return old
 
 
-def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = "") -> dict:
+def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = "", min_ratio: float = 0.6) -> dict:
     words = minutes * WPM
     out = ask(PROMPT.format(
         name=ch["name"], niche=ch["niche"].strip(), tone=ch["tone"], models=", ".join(ch["models"]),
@@ -149,7 +149,7 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
             "layout": sc.get("layout") if sc.get("layout") in ("left", "right", "center") else "left",
         })
     total = sum(len(s["say"].split()) for s in scenes)
-    if total < words * 0.6:
+    if total < words * min_ratio:
         raise RuntimeError(f"Script too short ({total} words for {minutes} min)")
     out["scenes"] = scenes
     out["title"] = _clean(out.get("title"))[:100]
