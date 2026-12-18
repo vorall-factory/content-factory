@@ -7,8 +7,11 @@ RULE: the channel only says what can be found online. Before any script is writt
      must be said as "reportedly" / "some reports say".
   3. After writing, a second check removes any claim that isn't in the researched facts.
   4. The pages used are listed as sources in the video description.
-If the search can't be done (Gemini busy, no sources found), NO video is made that run -
-it never falls back to writing from memory.
+If Google Search grounding is refused (the free Gemini key has no search allowance on the
+newest models, so it answers 429), the research comes from Wikipedia instead: Gemini picks the
+topic and the articles, the articles' text is downloaded, and the facts are taken ONLY from that
+text, with the Wikipedia pages listed as sources.
+If neither works (no sources found), NO video is made that run - it never writes from memory.
 """
 from __future__ import annotations
 
@@ -112,12 +115,91 @@ def _json(text: str) -> dict | None:
         return None
 
 
+WIKI_PICK = """You are the researcher for "{name}", a YouTube channel that explains {niche}
+
+Pick ONE topic for today's video. Prefer a topic with proven demand, close to these popular videos in
+the niche (use the idea, never copy):
+{popular}
+Do NOT repeat or closely copy these recent videos: {recent}
+Avoid: graphic violence, crime how-tos, medical advice, sexual content, and stories about private
+(non-public) people. Business, tech and money stories are the main lane; history is welcome.
+The topic MUST be well covered on English Wikipedia.
+
+Reply JSON: {{"topic": "...", "angle": "the surprising hook in one sentence",
+  "articles": ["exact English Wikipedia article title", "...2 to 4 titles, the main one first"]}}"""
+
+WIKI_FACTS = """Below is the text of Wikipedia articles about: {topic}
+Using ONLY this text (nothing from memory), collect 15 to 25 specific, checkable facts for a video
+with this hook: {angle}
+Facts are names, dates, amounts, what happened, who said what. Mark points the text says are
+unclear or disputed as disputed.
+
+{text}
+
+Reply JSON: {{"facts": ["fact 1", "fact 2", ...], "disputed": ["...", ...]}}"""
+
+WIKI_API = "https://en.wikipedia.org/w/api.php"
+WIKI_UA = {"User-Agent": "VorallContentFactory/1.0 (https://voralltech.com; contact@voralltech.com)"}
+
+
+def _wiki_page(title: str) -> tuple[str, str, str] | None:
+    """(title, url, plain text) of the best-matching English Wikipedia article, or None."""
+    try:
+        r = requests.get(WIKI_API, headers=WIKI_UA, timeout=30, params={
+            "action": "query", "list": "search", "srsearch": title, "srlimit": 1, "format": "json"})
+        hits = r.json().get("query", {}).get("search", [])
+        if not hits:
+            return None
+        t = hits[0]["title"]
+        r = requests.get(WIKI_API, headers=WIKI_UA, timeout=30, params={
+            "action": "query", "prop": "extracts|info", "explaintext": 1, "inprop": "url",
+            "redirects": 1, "titles": t, "format": "json"})
+        page = next(iter(r.json().get("query", {}).get("pages", {}).values()), {})
+        text = (page.get("extract") or "").strip()
+        if len(text) < 800:
+            return None
+        return page.get("title", t), page.get("fullurl") or f"https://en.wikipedia.org/wiki/{t.replace(' ', '_')}", text
+    except Exception as e:
+        print(f"[research] wikipedia {title!r}: {str(e)[:150]}")
+        return None
+
+
+def _from_wikipedia(ch: dict, recent: list[str], popular: str, model: str) -> dict | None:
+    pick = ask(WIKI_PICK.format(name=ch["name"], niche=ch["niche"].strip(), popular=popular or "(none)",
+                                recent=recent[-30:] or "none yet"), model, temperature=0.8) or {}
+    titles = [str(x) for x in (pick.get("articles") or []) if str(x).strip()][:4]
+    if not pick.get("topic") or not titles:
+        return None
+    pages, seen = [], set()
+    for t in titles:
+        p = _wiki_page(t)
+        if p and p[1] not in seen:
+            seen.add(p[1])
+            pages.append(p)
+    if not pages:
+        return None
+    text = "\n\n".join(f"=== {t} ===\n{body[:14000]}" for t, _, body in pages)
+    got = ask(WIKI_FACTS.format(topic=pick["topic"], angle=pick.get("angle", ""), text=text), model,
+              temperature=0.2) or {}
+    facts = [str(f) for f in (got.get("facts") or []) if str(f).strip()]
+    if len(facts) < 8:
+        return None
+    return {"topic": pick["topic"], "angle": pick.get("angle", ""), "facts": facts,
+            "disputed": [str(d) for d in (got.get("disputed") or [])],
+            "sources": [{"title": f"{t} - Wikipedia", "url": u} for t, u, _ in pages]}
+
+
 def gather(ch: dict, recent: list[str], popular: str, model: str) -> dict:
     """Pick a topic and research it online. Raises if it can't be grounded in real sources."""
     text, srcs = _grounded(PICK.format(name=ch["name"], niche=ch["niche"].strip(), popular=popular or "(none)",
                                        recent=recent[-30:] or "none yet"), model)
     data = _json(text)
     if not data or len(data.get("facts") or []) < 8 or not srcs:
+        print("[research] Google Search research unavailable: using Wikipedia")
+        wiki = _from_wikipedia(ch, recent, popular, model)
+        if wiki:
+            print(f"[research] {wiki['topic']}: {len(wiki['facts'])} facts from {len(wiki['sources'])} Wikipedia page(s)")
+            return wiki
         raise RuntimeError("online research failed (no sources found) - no video this run, "
                            "it will try again at the next run")
     seen, sources = set(), []
