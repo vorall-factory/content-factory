@@ -80,9 +80,14 @@ def slot_today(ch: dict, now: dt.datetime) -> dt.datetime | None:
     return local.replace(hour=h, minute=m, second=0, microsecond=0)
 
 
+def recommends(s: dict) -> bool:
+    """Did the script recommend BookingGecko? (Smart Biz TV only links it when it does.)"""
+    return str(s.get("recommends", "")).strip().lower() in ("true", "1", "yes")
+
+
 def description(ch: dict, s: dict, scenes: list[dict]) -> str:
     parts = [s.get("description", "").strip()]
-    if ch.get("link"):
+    if ch.get("link") and (not ch.get("link_when_recommended") or recommends(s)):
         parts.append(ch.get("link_line", "👉 Run your service business with BookingGecko (start free): {link}")
                      .format(link=ch["link"]))
     chaps = [(sc["start"], sc["chapter"]) for sc in scenes if sc.get("chapter")]
@@ -103,7 +108,7 @@ def short_meta(ch: dict, s: dict, vid: str) -> dict:
         title = title[:89].rsplit(" ", 1)[0]
     lines = [f"▶️ Watch the FULL video here 👉 https://youtu.be/{vid}",
              s.get("description", "").strip().split("\n")[0][:300]]
-    if ch.get("link"):
+    if ch.get("link") and (not ch.get("link_when_recommended") or recommends(s)):
         lines.append(ch.get("short_link_line", "👉 Start free with BookingGecko: {link}").format(link=ch["link"]))
     vid_tags = ["#" + t.lstrip("#").replace(" ", "") for t in s.get("hashtags", [])][:3]
     lines.append(" ".join(dict.fromkeys(["#shorts"] + vid_tags + ch.get("hashtags", [])[:3])))

@@ -47,6 +47,21 @@ channels:
     name: Smart Biz TV
     secret: YT_SMART_BIZ_REFRESH_TOKEN
     drive_folder: 11-wxURusyUE3_D9ILkmA7Kxlk8lYNlnx
+    promo: >
+      BookingGecko (www.bookinggecko.com) is our own all-in-one app for service businesses: online
+      booking 24/7, a free booking website, card saved at booking and charged on the day, deposits and
+      no-show fees, automatic repeat bookings, reminders, a team app, payroll, quotes, customer chat and
+      review requests; plans from $19/month and you can start free.
+      ONLY when this video's topic fits (starting or growing a service business or a side hustle with
+      clients, getting or keeping customers, bookings, scheduling, payments, no-shows, saving admin time,
+      running a small business), recommend it ONCE near the end, naturally: the people who win run on
+      the right tools and system, and that system is a real edge over competitors; "you can start free,
+      the link is in the description". If the topic doesn't fit (investing, saving, mindset, careers,
+      big-company stories), don't mention it at all. Never invent features, prices or results.
+      Add to the JSON: "recommends": true if this script recommends BookingGecko, else false.
+    link: https://www.bookinggecko.com/
+    link_when_recommended: true    # the link goes in the description only when the video recommends it
+    comment_sales: true            # comments: normal replies; real prospects get a tip + an invite
     publish: {Mon: "18:00", Tue: "18:00", Wed: "18:00", Thu: "18:00", Fri: "18:00", Sat: "18:00", Sun: "18:00"}   # every day
     minutes: [8, 12]
     voice: am_michael
@@ -110,7 +125,9 @@ channels:
       customers reschedule or cancel online, team app with checklists and job photos, payroll
       with hours and tips, customer chat and Google review requests, no fee per booking.
       Plans: Starter $19/month, Growing $49/month, Premium $99/month, and you can start free.
-      Never invent features, prices or results.
+      Angle: the businesses that win aren't working harder, they run on the right tools and system;
+      BookingGecko is that system, and it gives a small business a real edge over competitors still
+      using texts, paper and spreadsheets. Never invent features, prices or results.
     link: https://www.bookinggecko.com/
     comment_sales: true      # comments: help + invite real prospects to BookingGecko, email the leads
     reel_cta: "TRY BOOKINGGECKO · LINK IN BIO"
