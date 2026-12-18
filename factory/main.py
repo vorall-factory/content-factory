@@ -27,6 +27,7 @@ from . import research, comments, google_io, pictures, render, script, social, t
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+PER_RUN = 2   # videos per normal run (each takes about 25-35 min to make)
 
 
 def load_cfg() -> dict:
@@ -258,7 +259,8 @@ def run(args) -> int:
             except Exception as e:
                 errors.append(f'{ch["name"]} reels: {e}')
 
-    # ---- today's video (at most one a day across the factory)
+    # ---- today's videos: every channel posts daily, so each run makes up to 2 (4 runs a day = room for retries)
+    made = 0
     for ch in chans:
         slot = slot_today(ch, now)
         if not connected(ch) and not args.dry_run:
@@ -332,8 +334,9 @@ def run(args) -> int:
             report.append(f"<p>✅ <b>{ch['name']}</b>: “{s['title']}” scheduled for "
                           f"{pub.strftime('%a %b %d, %I:%M %p')} — "
                           f"<a href='https://studio.youtube.com/video/{vid}/edit'>review in Studio</a></p>")
-            if not args.force:
-                break                                       # one factory video per normal run
+            made += 1
+            if not args.force and made >= PER_RUN:
+                break                                       # the next run makes the rest
         except Exception as e:
             errors.append(f'{ch["name"]} video: {e}')
             traceback.print_exc()

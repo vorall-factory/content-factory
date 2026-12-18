@@ -15,7 +15,7 @@ channels:
     name: Inner Shadow Files
     secret: YT_INNER_SHADOW_REFRESH_TOKEN
     drive_folder: 1TiniHviJtHoCkYwo5fEZEdcUQbmOGhvO
-    publish: {Tue: "19:00", Thu: "19:00", Sat: "19:00", Sun: "19:00"}   # 4 a week
+    publish: {Mon: "19:00", Tue: "19:00", Wed: "19:00", Thu: "19:00", Fri: "19:00", Sat: "19:00", Sun: "19:00"}   # every day
     minutes: [9, 13]
     voice: am_onyx           # main voice (the channel's signature)
     voice_speed: 0.95
@@ -47,7 +47,7 @@ channels:
     name: Smart Biz TV
     secret: YT_SMART_BIZ_REFRESH_TOKEN
     drive_folder: 11-wxURusyUE3_D9ILkmA7Kxlk8lYNlnx
-    publish: {Mon: "18:00", Wed: "18:00", Fri: "18:00", Sun: "18:00"}   # 4 a week
+    publish: {Mon: "18:00", Tue: "18:00", Wed: "18:00", Thu: "18:00", Fri: "18:00", Sat: "18:00", Sun: "18:00"}   # every day
     minutes: [8, 12]
     voice: am_michael
     voice_speed: 1.0
@@ -78,7 +78,7 @@ channels:
     name: BookingGecko
     secret: YT_BOOKINGGECKO_REFRESH_TOKEN
     drive_folder: 1urrfWbM9k0SplYZUEC2lkzFDoZUfDIDR
-    publish: {Mon: "15:00", Tue: "15:00", Thu: "15:00", Sat: "15:00"}   # 4 a week
+    publish: {Mon: "15:00", Tue: "15:00", Wed: "15:00", Thu: "15:00", Fri: "15:00", Sat: "15:00", Sun: "15:00"}   # every day
     minutes: [7, 10]
     voice: af_heart
     voice_speed: 1.0
@@ -127,7 +127,7 @@ channels:
     name: JOMIMI
     secret: YT_JOMIMI_REFRESH_TOKEN
     drive_name: JOMIMI                # Drive folder (created automatically in My Drive)
-    publish: {Mon: "20:00", Wed: "20:00", Fri: "20:00", Sat: "20:00"}   # 4 a week
+    publish: {Mon: "20:00", Tue: "20:00", Wed: "20:00", Thu: "20:00", Fri: "20:00", Sat: "20:00", Sun: "20:00"}   # every day
     minutes: [10, 14]
     facts_only: false                 # true = research each topic online first (Wikipedia/Google); off since Dec 2026
     voice: am_puck                    # main: playful, energetic storyteller - JOMIMI's signature
