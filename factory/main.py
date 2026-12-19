@@ -178,7 +178,7 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
     pop = ""
     if connected(ch):
         try:
-            pop = trends.as_text(trends.popular(yt_for(ch), ch))
+            pop = trends.as_text(trends.popular(yt_for(ch), ch, views_range=cfg.get("views_range")))
         except Exception as e:
             print(f"[trends] skipped: {e}")
     if ch.get("facts_only"):                 # online-facts channels (JOMIMI): research first

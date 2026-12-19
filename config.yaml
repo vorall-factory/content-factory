@@ -6,6 +6,7 @@ timezone: America/New_York
 fps: 24
 review_hours: 3            # upload this many hours before it goes public (scheduled)
 alert_email: jimmy@voralltech.com
+views_range: [200000, 1000000]   # every channel learns topics from similar videos with 200k-1M views
 comments:                  # replies on every channel, 3 times a week (first run of those days)
   days: ["Mon", "Wed", "Fri"]   # 3 times a week
   max_per_day: 25
@@ -66,7 +67,6 @@ channels:
       📲 How to install it (iPhone, Android, computer): https://www.bookinggecko.com/app
       🚀 Start free for 30 days: https://app.bookinggecko.com/signup
       🌐 {link}
-    views_range: [200000, 1000000]  # learn from similar videos in the niche with 200k-1M views
     comment_sales: true            # comments: normal replies; real prospects get a tip + an invite
     publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
     minutes: [8, 12]

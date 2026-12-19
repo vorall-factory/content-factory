@@ -7,14 +7,14 @@ from __future__ import annotations
 import datetime as dt
 
 
-def popular(yt, ch: dict, months: int = 12, k: int = 30) -> list[dict]:
+def popular(yt, ch: dict, months: int = 12, k: int = 30, views_range: list | None = None) -> list[dict]:
     svc = yt.svc
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30 * months)).strftime("%Y-%m-%dT%H:%M:%SZ")
     ids: set[str] = set()
 
     def search(**kw):
         try:
-            r = svc.search().list(part="id", type="video", maxResults=25, order="viewCount",
+            r = svc.search().list(part="id", type="video", maxResults=50, order="viewCount",
                                   relevanceLanguage="en", **kw).execute(num_retries=2)
             ids.update(i["id"]["videoId"] for i in r.get("items", []))
         except Exception as e:
@@ -36,7 +36,7 @@ def popular(yt, ch: dict, months: int = 12, k: int = 30) -> list[dict]:
             vids.append({"title": v["snippet"]["title"], "channel": v["snippet"]["channelTitle"],
                          "views": int(v["statistics"].get("viewCount", 0))})
     vids.sort(key=lambda v: v["views"], reverse=True)
-    lo, hi = (ch.get("views_range") or [0, 0])[:2]
+    lo, hi = (ch.get("views_range") or views_range or [0, 0])[:2]
     if hi:                                   # e.g. Smart Biz: learn only from videos with 200k-1M views
         inside = [v for v in vids if lo <= v["views"] <= hi]
         print(f"[trends] {len(inside)} of {len(vids)} videos have {lo:,}-{hi:,} views")
