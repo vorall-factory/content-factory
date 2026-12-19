@@ -6,8 +6,8 @@ timezone: America/New_York
 fps: 24
 review_hours: 3            # upload this many hours before it goes public (scheduled)
 alert_email: jimmy@voralltech.com
-comments:                  # replies on every channel, once a day (the first run of the day)
-  days: []                 # empty = every day
+comments:                  # replies on every channel, 3 times a week (first run of those days)
+  days: ["Mon", "Wed", "Fri"]   # 3 times a week
   max_per_day: 25
 
 channels:
