@@ -2,6 +2,9 @@
 # OWNER RULE: every channel posts a new video EVERY DAY, 7 days a week, at 5:00 AM New York.
 # Locked in the code (factory/main.py) - the publish lines below can't change it.
 
+# OWNER RULE - ADS & MID-ROLLS: the bot does NOT handle monetization, ads or mid-roll ads, and never tries to
+# (YouTube's upload API can't set them). The owner sets them manually in YouTube Studio when needed
+# (Settings > Upload defaults > Monetization, or per video). Nothing for the bot to do here.
 gemini_model: gemini-flash-latest
 timezone: America/New_York
 fps: 24
