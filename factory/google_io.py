@@ -158,7 +158,11 @@ def safe_meta(meta: dict) -> dict:
     while len(desc.encode("utf-8")) > 4900:
         desc = desc[:-200]
     m["description"] = desc
-    m["tags"] = fit_tags([clean(t) for t in (m.get("tags") or [])])
+    try:                                       # check the tags first (400-450 characters)...
+        m["tags"] = fit_tags([clean(t) for t in (m.get("tags") or [])])
+    except Exception as e:                     # ...but tags can never stop a video from being posted
+        print(f"[tags] tag check failed ({e}) - posting with the tags as they are")
+        m["tags"] = [str(t)[:30] for t in (m.get("tags") or []) if str(t).strip()][:15]
     return m
 
 
@@ -186,7 +190,7 @@ def fit_tags(raw: list) -> list[str]:
             seen.add(t.lower())
     n = tags_length(tags)
     if n < TAGS_MIN:
-        print(f"[tags] only {n} characters of tags (rule: {TAGS_MIN}-{TAGS_MAX}) - add more to the channel's tag_fill list")
+        print(f"[tags] only {n} characters of tags (rule: {TAGS_MIN}-{TAGS_MAX}) - posting anyway; add more to the channel's tag_fill list")
     return tags
 
 class YouTube:
