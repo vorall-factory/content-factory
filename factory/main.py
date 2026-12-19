@@ -47,6 +47,9 @@ OWNER_TIME = "05:00"
 OWNER_TZ = "America/New_York"
 
 
+RESEARCH_ENABLED = False   # OWNER RULE: never research online before writing (see make_video)
+
+
 def load_cfg() -> dict:
     cfg = yaml.safe_load(open(os.path.join(ROOT, "config.yaml")))
     cfg["timezone"] = OWNER_TZ
@@ -194,7 +197,10 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
             pop = trends.as_text(trends.popular(yt_for(ch), ch, views_range=cfg.get("views_range")))
         except Exception as e:
             print(f"[trends] skipped: {e}")
-    if ch.get("facts_only"):                 # online-facts channels (JOMIMI): research first
+    # OWNER RULE: NO online research. It stopped videos (the Google search API didn't support it), so it's
+    # switched off for every channel here, whatever config.yaml says. Topics come from popular 200k+ view
+    # videos (trends.popular above) and numbers are always approximate (script.approx_numbers).
+    if RESEARCH_ENABLED and ch.get("facts_only"):
         data = research.gather(ch, [h["title"] for h in hist], pop, ch["gemini_model"])
         ch_w = dict(ch, promo=research.facts_rule(data) + "\n" + (ch.get("promo") or ""))
         # Facts-only scripts run shorter (they can't pad with made-up details): accept half the

@@ -88,6 +88,58 @@ STORY VISUALS (this channel): scenes may also carry these optional keys.
 """
 
 
+# ---------------------------------------------------------------- OWNER RULE: approximate numbers
+# Story channels (JOMIMI) never state a number as final: money, big amounts, percentages and years are
+# always softened - "about $2,500", "around 1987", "roughly 40%". The writer is told this, and this
+# pass enforces it on every narration line in case the writer slips. Small counts ("5 ways", "#2") stay.
+NUMBER_RULE = (
+    "NUMBERS RULE (always): never say an exact number as if it were final. Always soften money, amounts, "
+    "percentages, counts of people/things and years with a word like about, around, roughly, nearly, more than "
+    "or reportedly - e.g. 'about $2,500', 'around 1987', 'in the mid-1980s', 'roughly 40 percent', 'more than "
+    "10,000 stores'. Round numbers ('about $2 billion', not '$2.13 billion'). Small list counts ('5 ways', "
+    "'step 2') are fine as they are.")
+_HEDGE = r"(?:about|around|roughly|nearly|almost|over|more than|less than|under|approximately|some|close to|" \
+         r"reportedly|an estimated|estimated|up to|at least|circa|the early|the mid|the late|mid|early|late)"
+_UNIT = (r"(?:million|billion|trillion|thousand|hundred|dollars?|bucks|euros?|pounds?|percent|%|people|employees|"
+         r"workers|users|customers|fans|followers|subscribers|stores|shops|restaurants|locations|copies|units|cars|"
+         r"games|songs|albums|miles|kilometers|km|acres|square feet|years|countries|cities|views|downloads|members)")
+_MONEY = re.compile(r"(?<![\w$])((?:US)?\$\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:million|billion|trillion|thousand|k|m|b|bn)\b)?)", re.I)
+_AMOUNT = re.compile(r"(?<![\w$.,])(\d[\d,]*(?:\.\d+)?\s?" + _UNIT + r")(?!\w)", re.I)
+_YEAR = re.compile(r"(?<![\w$.,])((?:1[5-9]|20)\d\d)(?![\ds%]|[,.]\d|\s?" + _UNIT + r")", re.I)
+_HEDGED = re.compile(_HEDGE + r"[\s,]*(?:\w+\s){0,1}$", re.I)
+
+
+def _soft(text: str, m: re.Match, word: str) -> tuple[str, int] | None:
+    before = text[:m.start()]
+    if _HEDGED.search(before[-28:]):
+        return None
+    tail = re.search(r"\b(in|In)\s$", before)
+    if word == "around" and tail:                        # "in 1987" -> "around 1987"
+        start = tail.start()
+        return before[:start] + ("Around " if tail.group(1) == "In" else "around ") + text[m.start():], 0
+    return before + f"{word} " + text[m.start():], len(word) + 1
+
+
+def approx_numbers(text: str) -> str:
+    """Puts 'about' / 'around' in front of exact money, amounts, percentages and years."""
+    for rx, word in ((_MONEY, "about"), (_AMOUNT, "about"), (_YEAR, "around")):
+        pos = 0
+        while True:
+            m = rx.search(text, pos)
+            if not m:
+                break
+            num = re.sub(r"[^\d.]", "", m.group(1)) or "0"
+            small = rx is _AMOUNT and float(num.replace(",", "") or 0) < 10 and not re.search(
+                r"million|billion|trillion|thousand|percent|%", m.group(1), re.I)
+            done = None if small else _soft(text, m, word)
+            if done:
+                text = done[0]
+                pos = m.end() + done[1]
+            else:
+                pos = m.end()
+    return text
+
+
 def _clean(s: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[*_#\[\]]", "", s or "")).strip()
 
@@ -147,7 +199,8 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
     words = minutes * WPM
     out = ask(PROMPT.format(
         name=ch["name"], niche=ch["niche"].strip(), tone=ch["tone"], models=", ".join(ch["models"]),
-        promo=("Promotion rule: " + ch["promo"].strip()) if ch.get("promo") else "",
+        promo=(("Promotion rule: " + ch["promo"].strip()) if ch.get("promo") else "")
+              + (("\n" + NUMBER_RULE) if ch.get("approx_numbers") else ""),
         recent=recent[-30:] or "none yet", popular=popular or "(not available today; use what you know is popular)", minutes=minutes, words=words, scenes=round(words / 32),
         faces=FACES, poses=POSES,
         voices="; ".join(f"{k} = {v}" for k, v in (ch.get("voices") or {ch["voice"]: "main"}).items()),
@@ -182,4 +235,14 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
     out["scenes"] = scenes
     out["title"] = _clean(out.get("title"))[:100]
     fix_count(out)
+    if ch.get("approx_numbers"):                     # OWNER RULE: no number is ever said as final
+        for sc in scenes:
+            sc["say"] = approx_numbers(sc["say"])
+            v = sc.get("visual")
+            if isinstance(v, dict) and v.get("type") == "bars":
+                v["note"] = "approx." + (" " + str(v.get("note")) if v.get("note") and "approx" not in str(v.get("note")).lower() else "")
+            if isinstance(v, dict) and v.get("type") == "timeline":
+                for it in v.get("items") or []:
+                    if isinstance(it, dict) and re.fullmatch(r"\d{4}", str(it.get("label", "")).strip()):
+                        it["label"] = "~" + str(it["label"]).strip()
     return out
