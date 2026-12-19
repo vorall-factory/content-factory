@@ -1,0 +1,57 @@
+name: Test after every change
+
+# Every code change is tested right away with a short practice video (never uploaded),
+# so a mistake shows up here - not in the next real 5 AM run.
+on:
+  push:
+    branches: [main]
+    paths: ["factory/**", "config.yaml", "requirements.txt"]
+  workflow_dispatch:
+
+concurrency:
+  group: test-on-change
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_API_KEY_INNER_SHADOW: ${{ secrets.GEMINI_API_KEY_INNER_SHADOW }}   # optional: one Google project per channel
+      GEMINI_API_KEY_SMART_BIZ: ${{ secrets.GEMINI_API_KEY_SMART_BIZ }}
+      GEMINI_API_KEY_BOOKINGGECKO: ${{ secrets.GEMINI_API_KEY_BOOKINGGECKO }}
+      GEMINI_API_KEY_JOMIMI: ${{ secrets.GEMINI_API_KEY_JOMIMI }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      YT_INNER_SHADOW_REFRESH_TOKEN: ${{ secrets.YT_INNER_SHADOW_REFRESH_TOKEN }}
+      YT_SMART_BIZ_REFRESH_TOKEN: ${{ secrets.YT_SMART_BIZ_REFRESH_TOKEN }}
+      YT_JOMIMI_REFRESH_TOKEN: ${{ secrets.YT_JOMIMI_REFRESH_TOKEN }}
+      YT_BOOKINGGECKO_REFRESH_TOKEN: ${{ secrets.YT_BOOKINGGECKO_REFRESH_TOKEN }}
+      META_BOOKINGGECKO_TOKEN: ${{ secrets.META_BOOKINGGECKO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Code check (undefined names, syntax)
+        run: |
+          pip install -q pyflakes pyyaml
+          python -c "import yaml; yaml.safe_load(open('config.yaml'))"
+          OUT=$(python -m pyflakes $(git ls-files "*.py") || true); echo "$OUT"
+          if echo "$OUT" | grep -E "undefined name|invalid syntax|SyntaxError|unexpected indent"; then exit 1; fi
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: kokoro-82m-v1
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg libcairo2 > /dev/null
+          pip install -q "torch<2.10" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+          pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
+      - name: Practice run (nothing is uploaded)
+        run: python -m factory.main --channel smart_biz --force --dry-run --seconds 30

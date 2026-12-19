@@ -18,6 +18,7 @@ import random
 import re
 import shutil
 import tempfile
+import time
 import traceback
 from zoneinfo import ZoneInfo
 
@@ -328,7 +329,19 @@ def run(args) -> int:
             if not args.force and any(h.get("slot_day") == day for h in state.get("history", [])):
                 print(f'[factory] {ch["name"]}: the video for {day} is already scheduled')
                 continue
-            v = make_video(ch, cfg, drive, state, work, seconds=args.seconds)
+            v = None
+            for attempt in range(1, 4):             # a bad AI answer or render hiccup never stops the channel
+                try:
+                    v = make_video(ch, cfg, drive, state, work, seconds=args.seconds)
+                    break
+                except Exception as e:
+                    print(f'[factory] {ch["name"]}: attempt {attempt} failed ({str(e)[:200]})')
+                    traceback.print_exc()
+                    if attempt == 3:
+                        raise
+                    shutil.rmtree(work, ignore_errors=True)
+                    os.makedirs(work, exist_ok=True)
+                    time.sleep(60 * attempt)
             s = v["script"]
             if args.dry_run:
                 out = os.path.join(ROOT, "out")

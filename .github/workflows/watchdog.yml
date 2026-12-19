@@ -1,0 +1,36 @@
+name: Safety watchdog
+
+on:
+  schedule:                  # five checks a day, so any crash is repaired within hours
+    - cron: "7 18 * * *"     # 1:07 PM New York
+    - cron: "7 2 * * *"      # 9:07 PM
+    - cron: "37 4 * * *"     # 11:37 PM
+    - cron: "37 6 * * *"     # 1:37 AM
+    - cron: "7 8 * * *"      # 3:07 AM - last chance before 5 AM
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pyyaml requests google-api-python-client google-auth
+      - name: Check every channel
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+          YT_INNER_SHADOW_REFRESH_TOKEN: ${{ secrets.YT_INNER_SHADOW_REFRESH_TOKEN }}
+          YT_SMART_BIZ_REFRESH_TOKEN: ${{ secrets.YT_SMART_BIZ_REFRESH_TOKEN }}
+          YT_BOOKINGGECKO_REFRESH_TOKEN: ${{ secrets.YT_BOOKINGGECKO_REFRESH_TOKEN }}
+          YT_JOMIMI_REFRESH_TOKEN: ${{ secrets.YT_JOMIMI_REFRESH_TOKEN }}
+        run: python -m factory.watchdog
