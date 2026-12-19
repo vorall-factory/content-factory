@@ -37,14 +37,16 @@ def popular(yt, ch: dict, months: int = 12, k: int = 30, views_range: list | Non
                          "views": int(v["statistics"].get("viewCount", 0))})
     vids.sort(key=lambda v: v["views"], reverse=True)
     lo, hi = (ch.get("views_range") or views_range or [0, 0])[:2]
-    if hi:                                   # e.g. Smart Biz: learn only from videos with 200k-1M views
-        inside = [v for v in vids if lo <= v["views"] <= hi]
-        print(f"[trends] {len(inside)} of {len(vids)} videos have {lo:,}-{hi:,} views")
+    lo, hi = int(lo or 0), int(hi or 0)     # hi 0 = no upper limit
+    if lo or hi:                             # learn only from videos with at least `lo` views (200k+)
+        ok = lambda n: n >= lo and (not hi or n <= hi)
+        inside = [v for v in vids if ok(v["views"])]
+        print(f"[trends] {len(inside)} of {len(vids)} videos have {lo:,}+{f' to {hi:,}' if hi else ''} views")
         if len(inside) >= 5:
             vids = inside
         else:                                # too few: keep the closest ones to the range
-            vids = sorted(vids, key=lambda v: 0 if lo <= v["views"] <= hi else
-                          min(abs(v["views"] - lo), abs(v["views"] - hi)))[:k]
+            vids = sorted(vids, key=lambda v: 0 if ok(v["views"]) else
+                          (lo - v["views"] if v["views"] < lo else v["views"] - hi))[:k]
     print(f"[trends] {len(vids)} popular videos found")
     return vids[:k]
 
