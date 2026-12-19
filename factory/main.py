@@ -287,7 +287,7 @@ def run(args) -> int:
     made = 0
     for ch in chans:
         use_key(ch)
-        slot = slot_today(ch, now)
+        slot = None if args.force else slot_today(ch, now)    # force = an extra video for TODAY, ~45 min after it's made
         if not connected(ch) and not args.dry_run:
             continue
         if not args.force and slot is None:
