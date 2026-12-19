@@ -246,7 +246,8 @@ def run(args) -> int:
                 errors.append(f'{ch["name"]}: {e}')
         return 1 if errors else 0
 
-    chans = [cfg["channels"][args.channel]] if args.channel else list(cfg["channels"].values())
+    chans = ([cfg["channels"][c.strip()] for c in args.channel.split(",") if c.strip()] if args.channel
+             else list(cfg["channels"].values()))           # one channel, or several: "smart_biz,jomimi"
 
     # ---- comments on every connected channel
     if not args.channel or args.comments_preview:
