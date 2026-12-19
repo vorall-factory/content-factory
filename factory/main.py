@@ -122,6 +122,8 @@ def description(ch: dict, s: dict, scenes: list[dict]) -> str:
         parts.append("Chapters\n" + "\n".join(lines))
     if s.get("sources"):                     # facts-only channels list the pages they used
         parts.append(s["sources"])
+    if ch.get("disclaimer"):                 # OWNER RULE (JOMIMI): one-line disclaimer on years and numbers
+        parts.append(str(ch["disclaimer"]).strip())
     vid_tags = ["#" + t.lstrip("#").replace(" ", "") for t in s.get("hashtags", [])][:3]
     parts.append(" ".join(dict.fromkeys(vid_tags + ch.get("hashtags", []))))
     return "\n\n".join(p for p in parts if p)[:4900]

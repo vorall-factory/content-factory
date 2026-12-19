@@ -88,16 +88,16 @@ STORY VISUALS (this channel): scenes may also carry these optional keys.
 """
 
 
-# ---------------------------------------------------------------- OWNER RULE: approximate numbers
-# Story channels (JOMIMI) never state a number as final: money, big amounts, percentages and years are
-# always softened - "about $2,500", "around 1987", "roughly 40%". The writer is told this, and this
-# pass enforces it on every narration line in case the writer slips. Small counts ("5 ways", "#2") stay.
+# ---------------------------------------------------------------- OWNER RULE: numbers and years
+# Story channels (JOMIMI): a year or number the writer is SURE of may be said exactly ("Nike was founded in
+# 1964"). Anything it is not sure of is softened - "about $2,500", "around 1987", "roughly 40%". Every
+# description carries a one-line disclaimer (config: disclaimer). approx_numbers() below is kept as an
+# optional safety pass (config: approx_numbers: true) but is OFF by owner rule.
 NUMBER_RULE = (
-    "NUMBERS RULE (always): never say an exact number as if it were final. Always soften money, amounts, "
-    "percentages, counts of people/things and years with a word like about, around, roughly, nearly, more than "
-    "or reportedly - e.g. 'about $2,500', 'around 1987', 'in the mid-1980s', 'roughly 40 percent', 'more than "
-    "10,000 stores'. Round numbers ('about $2 billion', not '$2.13 billion'). Small list counts ('5 ways', "
-    "'step 2') are fine as they are.")
+    "NUMBERS RULE (always): say a year or number exactly ONLY when you are sure of it (e.g. 'Nike was founded "
+    "in 1964'). When you are not completely sure, soften it with about, around, roughly, nearly, more than or "
+    "reportedly - e.g. 'about $2,500', 'around 1987', 'in the mid-1980s', 'roughly 40 percent'. Round big "
+    "numbers you are unsure of ('about $2 billion', not '$2.13 billion'). Never invent a year or number.")
 _HEDGE = r"(?:about|around|roughly|nearly|almost|over|more than|less than|under|approximately|some|close to|" \
          r"reportedly|an estimated|estimated|up to|at least|circa|the early|the mid|the late|mid|early|late)"
 _UNIT = (r"(?:million|billion|trillion|thousand|hundred|dollars?|bucks|euros?|pounds?|percent|%|people|employees|"
@@ -200,7 +200,7 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
     out = ask(PROMPT.format(
         name=ch["name"], niche=ch["niche"].strip(), tone=ch["tone"], models=", ".join(ch["models"]),
         promo=(("Promotion rule: " + ch["promo"].strip()) if ch.get("promo") else "")
-              + (("\n" + NUMBER_RULE) if ch.get("approx_numbers") else ""),
+              + (("\n" + NUMBER_RULE) if ch.get("numbers_rule") else ""),
         recent=recent[-30:] or "none yet", popular=popular or "(not available today; use what you know is popular)", minutes=minutes, words=words, scenes=round(words / 32),
         faces=FACES, poses=POSES,
         voices="; ".join(f"{k} = {v}" for k, v in (ch.get("voices") or {ch["voice"]: "main"}).items()),
@@ -235,7 +235,7 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
     out["scenes"] = scenes
     out["title"] = _clean(out.get("title"))[:100]
     fix_count(out)
-    if ch.get("approx_numbers"):                     # OWNER RULE: no number is ever said as final
+    if ch.get("approx_numbers"):                     # optional forced softening - OFF by owner rule
         for sc in scenes:
             sc["say"] = approx_numbers(sc["say"])
             v = sc.get("visual")

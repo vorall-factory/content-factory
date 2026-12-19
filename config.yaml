@@ -172,9 +172,12 @@ channels:
     # Google API did not support it). Locked OFF in factory/main.py - changing this line does nothing.
     # Topics come from popular videos in the niche with 200k+ views (views_range above).
     facts_only: false
-    # OWNER RULE - NUMBERS: never say an exact number as final - always "about $2,500", "around 1987",
-    # "roughly 40%". Enforced on every narration line (factory/script.py approx_numbers).
-    approx_numbers: true
+    # OWNER RULE - NUMBERS & YEARS: a year or number the bot is SURE of may be said exactly; anything it is not
+    # sure of is softened ("about $2,500", "around 1987"). Every description ends with the one-line disclaimer
+    # below (it never mentions AI). Forced softening of every number is off.
+    numbers_rule: true
+    approx_numbers: false
+    disclaimer: "ℹ️ Some years and numbers in this video may not be fully accurate. Please do your own research for exact dates and figures."
     visuals: true                     # timelines, number bars, maps, places and named cartoon people
     voice: am_puck                    # main: playful, energetic storyteller - JOMIMI's signature
     voice_speed: 1.05
@@ -199,9 +202,9 @@ channels:
       the untold stories behind famous people, companies, money, technology, trends
       and big moments in history - how they really got rich, rose, or collapsed -
       explained simply and with humor, like you're 5. Pick stories people are already watching (popular
-      topics from videos with 200k+ views). NUMBERS RULE: never say an exact number as final - always
-      "about $2,500", "around 1987", "in the early 1980s", "roughly 40 percent", "reportedly"; round big
-      numbers ("about $2 billion"). Never invent quotes or details.
+      topics from videos with 200k+ views). NUMBERS RULE: say a year or number exactly only when sure
+      of it; otherwise "about $2,500", "around 1987", "in the early 1980s", "roughly 40 percent",
+      "reportedly". Never invent quotes, years, numbers or details.
     models: ["Crayon Capital", "MagnatesMedia", "Business Casual", "Simple History"]
     search_terms: ["how did he get so rich", "explained like you're 5", "the untold story of", "rise and fall of company"]
     tone: >
