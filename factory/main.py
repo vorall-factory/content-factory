@@ -72,12 +72,20 @@ def engine_folder(drive, ch) -> str:
 
 
 def slot_today(ch: dict, now: dt.datetime) -> dt.datetime | None:
-    local = now.astimezone(ZoneInfo(ch["timezone"]))
-    hhmm = ch["publish"].get(DAYS[local.weekday()])
-    if not hhmm:
-        return None
-    h, m = map(int, hhmm.split(":"))
-    return local.replace(hour=h, minute=m, second=0, microsecond=0)
+    """The next publish slot that is still at least 60 minutes away: today's if there's time,
+    otherwise tomorrow's. With 5 AM slots, the evening runs make tomorrow morning's videos."""
+    tz = ZoneInfo(ch["timezone"])
+    local = now.astimezone(tz)
+    for add in (0, 1):
+        day = local.date() + dt.timedelta(days=add)
+        hhmm = ch["publish"].get(DAYS[day.weekday()])
+        if not hhmm:
+            continue
+        h, m = map(int, hhmm.split(":"))
+        t = dt.datetime(day.year, day.month, day.day, h, m, tzinfo=tz)
+        if t >= local + dt.timedelta(minutes=60):
+            return t
+    return None
 
 
 def recommends(s: dict) -> bool:
@@ -274,7 +282,7 @@ def run(args) -> int:
             except Exception as e:
                 errors.append(f'{ch["name"]} reels: {e}')
 
-    # ---- today's videos: every channel posts daily, so each run makes up to 2 (4 runs a day = room for retries)
+    # ---- the next video per channel (5 AM slots are made the evening before); up to 2 per run, 4 runs = room for retries
     made = 0
     for ch in chans:
         use_key(ch)
@@ -289,7 +297,7 @@ def run(args) -> int:
             state = drive.read_json(ef, "state.json", {}) if drive else {}
             day = (slot or now).date().isoformat()
             if not args.force and any(h.get("slot_day") == day for h in state.get("history", [])):
-                print(f'[factory] {ch["name"]}: today\'s video is already scheduled')
+                print(f'[factory] {ch["name"]}: the video for {day} is already scheduled')
                 continue
             v = make_video(ch, cfg, drive, state, work, seconds=args.seconds)
             s = v["script"]

@@ -6,8 +6,8 @@ timezone: America/New_York
 fps: 24
 review_hours: 3            # upload this many hours before it goes public (scheduled)
 alert_email: jimmy@voralltech.com
-comments:                  # replies on every channel, twice a week (saves GitHub minutes)
-  days: ["Mon", "Thu"]
+comments:                  # replies on every channel, once a day (the first run of the day)
+  days: []                 # empty = every day
   max_per_day: 25
 
 channels:
@@ -15,7 +15,7 @@ channels:
     name: Inner Shadow Files
     secret: YT_INNER_SHADOW_REFRESH_TOKEN
     drive_folder: 1TiniHviJtHoCkYwo5fEZEdcUQbmOGhvO
-    publish: {Mon: "19:00", Tue: "19:00", Wed: "19:00", Thu: "19:00", Fri: "19:00", Sat: "19:00", Sun: "19:00"}   # every day
+    publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
     minutes: [9, 13]
     voice: am_onyx           # main voice (the channel's signature)
     voice_speed: 0.95
@@ -62,7 +62,7 @@ channels:
     link: https://www.bookinggecko.com/
     link_when_recommended: true    # the link goes in the description only when the video recommends it
     comment_sales: true            # comments: normal replies; real prospects get a tip + an invite
-    publish: {Mon: "18:00", Tue: "18:00", Wed: "18:00", Thu: "18:00", Fri: "18:00", Sat: "18:00", Sun: "18:00"}   # every day
+    publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
     minutes: [8, 12]
     voice: am_michael
     voice_speed: 1.0
@@ -93,7 +93,7 @@ channels:
     name: BookingGecko
     secret: YT_BOOKINGGECKO_REFRESH_TOKEN
     drive_folder: 1urrfWbM9k0SplYZUEC2lkzFDoZUfDIDR
-    publish: {Mon: "15:00", Tue: "15:00", Wed: "15:00", Thu: "15:00", Fri: "15:00", Sat: "15:00", Sun: "15:00"}   # every day
+    publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
     minutes: [7, 10]
     voice: af_heart
     voice_speed: 1.0
@@ -144,7 +144,7 @@ channels:
     name: JOMIMI
     secret: YT_JOMIMI_REFRESH_TOKEN
     drive_name: JOMIMI                # Drive folder (created automatically in My Drive)
-    publish: {Mon: "20:00", Tue: "20:00", Wed: "20:00", Thu: "20:00", Fri: "20:00", Sat: "20:00", Sun: "20:00"}   # every day
+    publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
     minutes: [10, 14]
     facts_only: false                 # true = research each topic online first (Wikipedia/Google); off since Dec 2026
     visuals: true                     # timelines, number bars, maps, places and named cartoon people
