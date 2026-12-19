@@ -269,6 +269,36 @@ class YouTube:
             "snippet": {"title": title, "description": description},
             "status": {"privacyStatus": "public"}}).execute(num_retries=3)["id"]
 
+    def channel_playlist(self, old_ids=()) -> tuple[str, list[str]]:
+        """The channel's one playlist: titled exactly as the channel, with the channel's own description.
+        Reuses (and renames) a playlist the bot made before, so no duplicate is created.
+        Returns (playlist id, titles of any other playlists the bot made earlier that are still there)."""
+        ch = self.channel()["snippet"]
+        title = ch["title"].strip()[:150]
+        desc = (ch.get("description") or "").replace("<", "").replace(">", "")[:4900]
+        mine, token = [], None
+        while True:
+            r = self.svc.playlists().list(part="snippet", mine=True, maxResults=50, pageToken=token).execute(num_retries=3)
+            mine += r["items"]
+            token = r.get("nextPageToken")
+            if not token:
+                break
+        old = [p for p in mine if p["id"] in set(old_ids)]
+        same = [p for p in mine if p["snippet"]["title"].strip().lower() == title.lower()]
+        keep = (same or old or [None])[0]
+        if keep is None:
+            pid = self.svc.playlists().insert(part="snippet,status", body={
+                "snippet": {"title": title, "description": desc},
+                "status": {"privacyStatus": "public"}}).execute(num_retries=3)["id"]
+        else:
+            pid = keep["id"]
+            sn = keep["snippet"]
+            if sn["title"] != title or (sn.get("description") or "") != desc:
+                self.svc.playlists().update(part="snippet", body={"id": pid, "snippet": {
+                    "title": title, "description": desc}}).execute(num_retries=3)
+        leftover = [p["snippet"]["title"] for p in old if p["id"] != pid]
+        return pid, leftover
+
     def processing_status(self, video_id: str) -> str:
         r = self.svc.videos().list(part="processingDetails,status", id=video_id).execute(num_retries=3)
         if not r["items"]:
