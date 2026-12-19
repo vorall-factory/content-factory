@@ -22,10 +22,46 @@ def _pipe(voice: str):
     return _PIPES[lang]
 
 
+# ---------------------------------------------------------------- OWNER RULE: websites are said "dot com"
+# The voice can't read "." - so for the VOICE every website is rewritten with the word "dot"
+# ("bookinggecko.com" -> "booking gecko dot com"), while captions / bubbles / descriptions keep the
+# real ".com". Applies to every website, on every channel, now and in the future.
+_SPOKEN_NAMES = {"bookinggecko": "booking gecko", "voralltech": "vorall tech",
+                 "disciplinefrequencyzone": "discipline frequency zone", "eclatnyc": "eclat N Y C",
+                 "jimmygeffrard": "jimmy geffrard"}
+_TLDS = "com|net|org|io|co|tv|app|ai|us|me|info|biz|dev|shop|store|online|site|nyc|ht"
+DOMAIN_RE = re.compile(r"(?:https?://)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:" + _TLDS + r"))\b(/[\w\-/?=&%#]*)?", re.I)
+
+
+def say_domain(domain: str) -> str:
+    return " dot ".join(_SPOKEN_NAMES.get(p.lower(), p.lower()) for p in domain.split("."))
+
+
+def speakable(text: str) -> str:
+    """Text as the voice should read it: every website spoken with the word 'dot'."""
+    return DOMAIN_RE.sub(lambda m: say_domain(m.group(1)), text or "")
+
+
+def caption_words(words: list, text: str) -> list:
+    """Word timings come back as spoken ('booking', 'gecko', 'dot', 'com'); captions must show the real
+    'bookinggecko.com' - merge those spoken words back into the website, keeping the timing."""
+    norm = lambda w: re.sub(r"[^\w]", "", str(w).lower())
+    for m in DOMAIN_RE.finditer(text or ""):
+        phrase = [norm(w) for w in say_domain(m.group(1)).split()]
+        shown = m.group(0)
+        k = len(phrase)
+        for i in range(len(words) - k + 1):
+            if [norm(w[0]) for w in words[i:i + k]] == phrase:
+                words = words[:i] + [(shown, words[i][1], words[i + k - 1][2])] + words[i + k:]
+                break
+    return words
+
+
 def _say(text: str, voice: str, speed: float):
     """Return (audio float32, [(word, start, end)])."""
     pipe = _pipe(voice)
     chunks, words, off = [], [], 0.0
+    original, text = text, speakable(text)              # OWNER RULE: websites are spoken "dot com"
     for r in pipe(text, voice=voice, speed=speed, split_pattern=r"\n+"):
         if r.audio is None:
             continue
@@ -41,7 +77,7 @@ def _say(text: str, voice: str, speed: float):
         ws = text.split()
         step = (len(audio) / SR) / max(1, len(ws))
         words = [(w, i * step, (i + 1) * step) for i, w in enumerate(ws)]
-    return audio.astype(np.float32), words
+    return audio.astype(np.float32), caption_words(words, original)
 
 
 def narrate(scenes: list[dict], voice: str, speed: float, out_wav: str) -> float:
