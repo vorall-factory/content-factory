@@ -207,7 +207,9 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
         visuals=VISUALS.format(settings=SETTINGS, skins=list(art.SKINS), hairs=list(art.HAIRS),
                                hair_styles=art.HAIR_STYLES, outfits=art.OUTFITS, colors=list(art.COLORS))
         if ch.get("visuals") else ""), model)
-    if not out or not out.get("scenes"):
+    if isinstance(out, list):                    # Gemini sometimes answers with a bare list: use it, don't crash
+        out = out[0] if len(out) == 1 and isinstance(out[0], dict) and "scenes" in out[0] else {"scenes": out}
+    if not isinstance(out, dict) or not out.get("scenes"):
         raise RuntimeError("Gemini did not return a script")
     scenes = []
     for sc in out["scenes"]:

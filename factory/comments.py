@@ -129,7 +129,7 @@ def run(yt, cfg: dict, state: dict, dry_run: bool = False) -> dict:
             print("[comments] Gemini unavailable today; trying again tomorrow")
             break
         by_id = {c["id"]: c for c in batch}
-        for it in out.get("items", []):
+        for it in (out.get("items", []) if isinstance(out, dict) else out if isinstance(out, list) else []):
             c = by_id.get(it.get("id"))
             if not c:
                 continue
