@@ -1,5 +1,6 @@
 # Content factory — one engine, many illustrated channels.
-# Times are New York time. Every channel posts every day at 5 AM (videos are made the run before).
+# OWNER RULE: every channel posts a new video EVERY DAY, 7 days a week, at 5:00 AM New York.
+# Locked in the code (factory/main.py) - the publish lines below can't change it.
 
 gemini_model: gemini-flash-latest
 timezone: America/New_York

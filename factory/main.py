@@ -39,11 +39,24 @@ def use_key(ch: dict):
     os.environ["GEMINI_API_KEY"] = os.environ.get(f"GEMINI_API_KEY_{ch['key'].upper()}") or SHARED_KEY
 
 
+# OWNER RULE (all channels): a new video EVERY DAY, 7 days a week, at 5:00 AM New York time.
+# Enforced here every time the settings are loaded, so an edited, missing or blank setting
+# can never change the posting days or time.
+OWNER_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+OWNER_TIME = "05:00"
+OWNER_TZ = "America/New_York"
+
+
 def load_cfg() -> dict:
     cfg = yaml.safe_load(open(os.path.join(ROOT, "config.yaml")))
+    cfg["timezone"] = OWNER_TZ
     for k, ch in cfg["channels"].items():
         ch["key"] = k
-        ch.setdefault("timezone", cfg["timezone"])
+        ch["timezone"] = OWNER_TZ
+        want = {d: OWNER_TIME for d in OWNER_DAYS}
+        if ch.get("publish") != want:
+            print(f"[schedule] {ch.get('name', k)}: config.yaml differs from the owner rule - using every day at 5:00 AM New York")
+        ch["publish"] = want
         ch.setdefault("gemini_model", cfg["gemini_model"])
         ch.setdefault("comments", cfg.get("comments", {}))
         # OWNER RULE: every channel replies on the same days (Mon, Wed, Fri) - a channel can't override them
