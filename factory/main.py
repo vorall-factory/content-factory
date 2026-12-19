@@ -217,7 +217,13 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
         research.fact_check(s, data, ch["gemini_model"])
         s["sources"] = research.sources_text(data)
     else:
-        s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes, pop)
+        try:
+            s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes, pop)
+        except RuntimeError as e:            # a script that comes back too short gets one more try in the same run
+            if "too short" not in str(e) and "did not return" not in str(e):
+                raise
+            print(f"[factory] {e}: asking again")
+            s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes, pop, min_ratio=0.45)
     scenes = s["scenes"]
     print(f'[factory] {ch["name"]}: "{s["title"]}" — {len(scenes)} scenes')
     vname = pick_voice(ch, s.get("voice"), hist)
