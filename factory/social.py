@@ -22,11 +22,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 
-REEL_MAX = 30.0   # Instagram (through this app) only accepts Reels up to ~30 s; longer ones fail on upload
+# OWNER RULE (all channels): every Instagram Reel is 30 seconds - the standard, locked here.
+# Instagram (through this app) refuses longer Reels, so every clip is cut to 30 s with a fade-out
+# right before it's posted, whatever length the vertical cut was made at.
+REEL_MAX = 30.0
 
 
 def fit_reel(path: str, limit: float = REEL_MAX) -> str:
-    """Returns a version of the clip that Instagram accepts: the first `limit` seconds, audio faded out."""
+    """Returns a version of the clip that Instagram accepts: the first 30 seconds, audio faded out."""
+    limit = min(float(limit or REEL_MAX), REEL_MAX)          # never longer than the 30 s rule
     try:
         dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
                                     "default=nw=1:nk=1", path], capture_output=True, text=True).stdout.strip())
@@ -40,6 +44,13 @@ def fit_reel(path: str, limit: float = REEL_MAX) -> str:
                     "-vf", f"fade=t=out:st={t - 0.8:.2f}:d=0.8", "-af", f"afade=t=out:st={t - 2:.2f}:d=2",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-r", "30",
                     "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", out], check=True)
+    try:                                                      # double-check the result really is <= 30 s
+        got = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                                    "default=nw=1:nk=1", out], capture_output=True, text=True).stdout.strip())
+        if got > REEL_MAX + 0.2:
+            raise RuntimeError(f"Reel came out {got:.1f}s, over the 30 s rule")
+    except ValueError:
+        pass
     return out
 
 class Meta:
