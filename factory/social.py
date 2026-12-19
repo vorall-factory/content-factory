@@ -21,6 +21,27 @@ API = "https://graph.facebook.com"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+
+REEL_MAX = 30.0   # Instagram (through this app) only accepts Reels up to ~30 s; longer ones fail on upload
+
+
+def fit_reel(path: str, limit: float = REEL_MAX) -> str:
+    """Returns a version of the clip that Instagram accepts: the first `limit` seconds, audio faded out."""
+    try:
+        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                                    "default=nw=1:nk=1", path], capture_output=True, text=True).stdout.strip())
+    except ValueError:
+        dur = 0.0
+    if 0 < dur <= limit:
+        return path
+    out = path.rsplit(".", 1)[0] + "_ig.mp4"
+    t = limit - 0.5
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-t", f"{t:.2f}",
+                    "-vf", f"fade=t=out:st={t - 0.8:.2f}:d=0.8", "-af", f"afade=t=out:st={t - 2:.2f}:d=2",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-r", "30",
+                    "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", out], check=True)
+    return out
+
 class Meta:
     def __init__(self, ch: dict):
         m = ch.get("meta") or {}
@@ -87,6 +108,7 @@ class Meta:
         return s["video_id"]
 
     def instagram_reel(self, path: str, caption: str) -> str:
+        path = fit_reel(path)
         c = self._call("POST", f"{self.ig}/media", media_type="REELS", upload_type="resumable",
                        caption=caption, share_to_feed="true")
         self._rupload(c["uri"], path)
