@@ -42,7 +42,7 @@ Return JSON:
  "title": "YouTube title, max 70 characters, curiosity-driven, no clickbait lies, no ALL CAPS sentences",
  "alt_titles": ["2 other title options"],
  "description": "3 short paragraphs for the YouTube description (no links, no hashtags)",
- "tags": ["30-40 search tags that people who would enjoy THIS video actually type on YouTube: strictly about this video's topic, no random, generic or unrelated words, no other creators' names"],
+ "tags": ["35-45 search tags that people who would enjoy THIS video actually type on YouTube: strictly about this video's topic, no random, generic or unrelated words, no other creators' names"],
  "hashtags": ["8 Facebook/Instagram hashtags for THIS video: 3 broad popular ones for the niche, 5 specific to this topic, no spaces"],
  "voice": one of {voices} — the narrator voice that best suits THIS topic and mood (use the main voice unless another clearly fits better),
  "thumb_text": "2 to 4 punchy words for the thumbnail",

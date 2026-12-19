@@ -159,16 +159,14 @@ def pick_voice(ch: dict, wanted: str | None, hist: list) -> str:
 
 
 def yt_tags(raw: list, ch: dict) -> list[str]:
-    """YouTube allows 500 characters of tags in total; no < or > characters."""
-    out, seen, total = [], set(), 0
-    for t in list(raw) + [ch["name"]]:
+    """The video's own tags, the channel name, then the channel's tag_fill list (same category).
+    google_io.fit_tags keeps 400-450 characters of them (owner rule, every channel)."""
+    out, seen = [], set()
+    for t in list(raw) + [ch["name"]] + list(ch.get("tag_fill") or []):
         t = str(t).replace("<", "").replace(">", "").replace("#", "").strip()
         if not t or t.lower() in seen or len(t) > 60:
             continue
-        cost = len(t) + (2 if " " in t else 0) + 1
-        if total + cost > 490:
-            break
-        out.append(t); seen.add(t.lower()); total += cost
+        out.append(t); seen.add(t.lower())
     return out
 
 

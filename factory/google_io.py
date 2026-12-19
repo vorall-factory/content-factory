@@ -158,17 +158,36 @@ def safe_meta(meta: dict) -> dict:
     while len(desc.encode("utf-8")) > 4900:
         desc = desc[:-200]
     m["description"] = desc
-    tags, seen, total = [], set(), 0          # YouTube's own count: tag length, +2 for quotes if it has a space,
-    for t in m.get("tags") or []:             # +1 for the comma; the whole list must stay under 500
-        t = _re.sub(r"[^\w\s'&.+-]", " ", clean(t), flags=_re.UNICODE)
-        t = _re.sub(r"\s+", " ", t).strip()[:30].strip()
-        cost = len(t) + (2 if " " in t else 0) + 1
-        if t and t.lower() not in seen and total + cost <= 495:
+    m["tags"] = fit_tags([clean(t) for t in (m.get("tags") or [])])
+    return m
+
+
+# OWNER RULE (all channels): every video's tags fill 400-450 characters - YouTube allows 500, and this
+# keeps a safe margin while using almost all of it. The video's own tags come first, then the channel's
+# fill tags (same category) top it up. Counted the way YouTube counts: each tag's length, +2 for the
+# quotes YouTube adds around a tag with a space, +1 for each comma between tags.
+TAGS_MIN, TAGS_MAX = 400, 450
+
+
+def tags_length(tags: list[str]) -> int:
+    return sum(len(t) + (2 if " " in t else 0) for t in tags) + max(0, len(tags) - 1)
+
+
+def fit_tags(raw: list) -> list[str]:
+    import re as _re
+    tags, seen = [], set()
+    for t in raw:
+        t = _re.sub(r"[^\w\s'&.+-]", " ", str(t or ""), flags=_re.UNICODE)
+        t = _re.sub(r"\s+", " ", t).strip()
+        if not t or len(t) > 30 or t.lower() in seen:      # YouTube rejects very long single tags
+            continue
+        if tags_length(tags + [t]) <= TAGS_MAX:
             tags.append(t)
             seen.add(t.lower())
-            total += cost
-    m["tags"] = tags
-    return m
+    n = tags_length(tags)
+    if n < TAGS_MIN:
+        print(f"[tags] only {n} characters of tags (rule: {TAGS_MIN}-{TAGS_MAX}) - add more to the channel's tag_fill list")
+    return tags
 
 class YouTube:
     def __init__(self, env: str):
