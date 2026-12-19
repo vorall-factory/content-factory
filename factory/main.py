@@ -97,7 +97,7 @@ def description(ch: dict, s: dict, scenes: list[dict]) -> str:
     parts = [s.get("description", "").strip()]
     if ch.get("link") and (not ch.get("link_when_recommended") or recommends(s)):
         parts.append(ch.get("link_line", "👉 Run your service business with BookingGecko (start free): {link}")
-                     .format(link=ch["link"]))
+                     .format(link=ch["link"]).strip())
     chaps = [(sc["start"], sc["chapter"]) for sc in scenes if sc.get("chapter")]
     if len(chaps) >= 3:
         lines = ["0:00 Intro"] + [f"{int(t // 60)}:{int(t % 60):02d} {c}" for t, c in chaps if t >= 10]
@@ -117,7 +117,8 @@ def short_meta(ch: dict, s: dict, vid: str) -> dict:
     lines = [f"▶️ Watch the FULL video here 👉 https://youtu.be/{vid}",
              s.get("description", "").strip().split("\n")[0][:300]]
     if ch.get("link") and (not ch.get("link_when_recommended") or recommends(s)):
-        lines.append(ch.get("short_link_line", "👉 Start free with BookingGecko: {link}").format(link=ch["link"]))
+        lines.append(ch.get("short_link_line", "📲 Get BookingGecko (start free): https://www.bookinggecko.com/app")
+                     .format(link=ch["link"]))
     vid_tags = ["#" + t.lstrip("#").replace(" ", "") for t in s.get("hashtags", [])][:3]
     lines.append(" ".join(dict.fromkeys(["#shorts"] + vid_tags + ch.get("hashtags", [])[:3])))
     # Short titles always end with #shorts
@@ -150,7 +151,7 @@ def yt_tags(raw: list, ch: dict) -> list[str]:
         if not t or t.lower() in seen or len(t) > 60:
             continue
         cost = len(t) + (2 if " " in t else 0) + 1
-        if total + cost > 480:
+        if total + cost > 490:
             break
         out.append(t); seen.add(t.lower()); total += cost
     return out

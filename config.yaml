@@ -1,5 +1,5 @@
 # Content factory — one engine, many illustrated channels.
-# Times are New York time. At most one factory video goes out per day across all channels.
+# Times are New York time. Every channel posts every day at 5 AM (videos are made the run before).
 
 gemini_model: gemini-flash-latest
 timezone: America/New_York
@@ -60,7 +60,13 @@ channels:
       big-company stories), don't mention it at all. Never invent features, prices or results.
       Add to the JSON: "recommends": true if this script recommends BookingGecko, else false.
     link: https://www.bookinggecko.com/
-    link_when_recommended: true    # the link goes in the description only when the video recommends it
+    link_when_recommended: true    # the links go in the description only when the video recommends it
+    link_line: |
+      🦎 This video recommends BookingGecko, the all-in-one app for service businesses.
+      📲 How to install it (iPhone, Android, computer): https://www.bookinggecko.com/app
+      🚀 Start free for 30 days: https://app.bookinggecko.com/signup
+      🌐 {link}
+    views_range: [200000, 1000000]  # learn from similar videos in the niche with 200k-1M views
     comment_sales: true            # comments: normal replies; real prospects get a tip + an invite
     publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
     minutes: [8, 12]
@@ -129,6 +135,11 @@ channels:
       BookingGecko is that system, and it gives a small business a real edge over competitors still
       using texts, paper and spreadsheets. Never invent features, prices or results.
     link: https://www.bookinggecko.com/
+    link_line: |
+      🦎 Get BookingGecko, the all-in-one app for service businesses:
+      📲 How to install it (iPhone, Android, computer): https://www.bookinggecko.com/app
+      🚀 Start free for 30 days: https://app.bookinggecko.com/signup
+      🌐 {link}
     comment_sales: true      # comments: help + invite real prospects to BookingGecko, email the leads
     reel_cta: "TRY BOOKINGGECKO · LINK IN BIO"
     meta:                    # BookingGecko Facebook Page + Instagram (ids filled in during the Meta sign-in)
