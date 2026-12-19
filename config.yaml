@@ -8,7 +8,7 @@ review_hours: 3            # upload this many hours before it goes public (sched
 alert_email: jimmy@voralltech.com
 views_range: [200000, 0]   # every channel learns topics from similar videos with 200k+ views (0 = no upper limit)
 comments:                  # replies on every channel, 3 times a week (first run of those days)
-  days: ["Mon", "Wed", "Fri"]   # 3 times a week
+  days: ["Mon", "Wed", "Fri"]   # OWNER RULE: 3 times a week (Mon, Wed, Fri) on every channel - do not change
   max_per_day: 25
 
 channels:

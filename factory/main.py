@@ -46,6 +46,8 @@ def load_cfg() -> dict:
         ch.setdefault("timezone", cfg["timezone"])
         ch.setdefault("gemini_model", cfg["gemini_model"])
         ch.setdefault("comments", cfg.get("comments", {}))
+        # OWNER RULE: every channel replies on the same days (Mon, Wed, Fri) - a channel can't override them
+        ch["comments"] = dict(ch["comments"], days=(cfg.get("comments") or {}).get("days") or ["Mon", "Wed", "Fri"])
     return cfg
 
 

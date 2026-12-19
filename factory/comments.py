@@ -67,7 +67,9 @@ def run(yt, cfg: dict, state: dict, dry_run: bool = False) -> dict:
     cs = state.setdefault("comments", {"handled": [], "recent_replies": []})
     tz = cfg["timezone"]
     today = dt.datetime.now(dt.timezone.utc).astimezone(__import__("zoneinfo").ZoneInfo(tz)).date().isoformat()
-    days = ccfg.get("days")              # e.g. ["Mon", "Thu"]; empty = every day
+    # OWNER RULE (all channels): comment replies run 3 times a week - Mon, Wed, Fri (New York days).
+    # Locked here so a missing or blank setting can never turn it into "every day".
+    days = [str(d).strip()[:3].title() for d in (ccfg.get("days") or ["Mon", "Wed", "Fri"])]
     now_local = dt.datetime.now(dt.timezone.utc).astimezone(__import__("zoneinfo").ZoneInfo(tz))
     if days and now_local.strftime("%a") not in days and not dry_run:
         print(f"[comments] replies run on {', '.join(days)} only")
