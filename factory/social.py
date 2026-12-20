@@ -195,12 +195,17 @@ def run_queue(ch: dict, state: dict, drive) -> list[str]:
             continue
         path = drive.download(item["file_id"], f"/tmp/{item['file_id']}.mp4")
         try:
-            item["instagram"] = meta.instagram_reel(path, item["caption"])
+            try:
+                item["instagram"] = meta.instagram_reel(path, item["caption"])
+            except Exception as first:                   # Meta often fails a processing step once: retry with a fresh upload
+                print(f"[social] {ch['name']}: Reel upload hiccup ({str(first)[:120]}) - retrying once in 60 s")
+                time.sleep(60)
+                item["instagram"] = meta.instagram_reel(path, item["caption"])
             item["done"] = True
             print(f"[social] {ch['name']}: Reel posted: {item['title']}")
         except Exception as e:
             item["tries"] = item.get("tries", 0) + 1
-            print(f"[social] Reel failed (try {item['tries']}): {e}")
+            print(f"[social] {ch['name']}: Reel failed (try {item['tries']} of 4, next run tries again): {item['title']}: {e}")
             if item["tries"] >= 4:
                 item["done"] = True
                 problems.append(f"{ch['name']} Instagram Reel: {item['title']}: {e}")
