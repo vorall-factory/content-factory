@@ -22,12 +22,12 @@ channels:
     drive_folder: 1TiniHviJtHoCkYwo5fEZEdcUQbmOGhvO
     publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
     minutes: [9, 13]
-    voice: am_onyx           # main voice (the channel's signature)
+    voice: am_echo                # OWNER RULE (all channels except Nurse Marie Pierre): am_echo is the main narrator
     voice_speed: 0.95
-    voices:                  # the bot picks the best fit per video; main voice most of the time
-      am_onyx: "deep, calm, slightly mysterious male (main)"
-      bm_george: "British male storyteller, mysterious, great for history-style or darker stories"
-      am_fenrir: "intense, dramatic male, for high-tension topics"
+    voices:                       # OWNER RULE: the bot may pick one of the others when it clearly suits the video better
+      am_echo: "main narrator - clear, warm American male; use for most videos"
+      am_liam: "American male with a different, more casual energy - use when the video is better suited to it"
+      af_heart: "warm American female - use when a woman's voice is better for the story or the audience"
     mascot: inner_shadow
     style:
       paper: "#e9e7e4"
@@ -76,12 +76,12 @@ channels:
     comment_sales: true            # comments: normal replies; real prospects get a tip + an invite
     publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
     minutes: [8, 12]
-    voice: am_michael
+    voice: am_echo                # OWNER RULE (all channels except Nurse Marie Pierre): am_echo is the main narrator
     voice_speed: 1.0
-    voices:
-      am_michael: "friendly, upbeat male (main)"
-      am_adam: "relaxed, casual male, for chill or lifestyle money topics"
-      bf_emma: "smart, warm British female, for strategy or explainer topics"
+    voices:                       # OWNER RULE: the bot may pick one of the others when it clearly suits the video better
+      am_echo: "main narrator - clear, warm American male; use for most videos"
+      am_liam: "American male with a different, more casual energy - use when the video is better suited to it"
+      af_heart: "warm American female - use when a woman's voice is better for the story or the audience"
     mascot: smart_biz
     style:
       paper: "#efe6d2"
@@ -122,12 +122,12 @@ channels:
     approx_numbers: false
     disclaimer: "ℹ️ Some years and numbers in this video may not be fully accurate. Please do your own research for exact dates and figures."
     visuals: true                     # timelines, number bars, maps, places and named cartoon people
-    voice: am_puck                    # main: playful, energetic storyteller - JOMIMI's signature
+    voice: am_echo                # OWNER RULE (all channels except Nurse Marie Pierre): am_echo is the main narrator
     voice_speed: 1.05
-    voices:
-      am_puck: "playful, energetic male storyteller (main)"
-      bm_fable: "British storyteller, for history, empires and old-world stories"
-      af_bella: "bright, expressive female, for tech and 'explained like you're 5' topics"
+    voices:                       # OWNER RULE: the bot may pick one of the others when it clearly suits the video better
+      am_echo: "main narrator - clear, warm American male; use for most videos"
+      am_liam: "American male with a different, more casual energy - use when the video is better suited to it"
+      af_heart: "warm American female - use when a woman's voice is better for the story or the audience"
     mascot: jomimi
     style:
       paper: "#fff6dc"

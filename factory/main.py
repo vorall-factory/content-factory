@@ -153,14 +153,14 @@ def short_cta(ch: dict) -> str:
 
 
 def pick_voice(ch: dict, wanted: str | None, hist: list) -> str:
-    """Gemini suggests the voice that fits the topic. The main voice stays the channel's
-    signature: never more than one other voice in a row, and never the same other voice twice running."""
+    """OWNER RULE (all channels except Nurse Marie Pierre): am_echo is the main narrator; Gemini may choose am_liam
+    or af_heart when that voice clearly suits the video better. Never 3 videos in a row without the main voice."""
     pool = ch.get("voices") or {}
     main_v = ch["voice"]
     if not wanted or wanted not in pool or wanted == main_v:
         return main_v
-    last = [h.get("voice", main_v) for h in hist[-1:]]
-    if last and last[-1] != main_v:
+    last = [h.get("voice", main_v) for h in hist[-2:]]
+    if len(last) == 2 and all(v != main_v for v in last):
         return main_v
     return wanted
 
