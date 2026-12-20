@@ -68,11 +68,36 @@ def start(workflow: str, inputs: dict):
 
 
 def failed_runs(hours: int = 24) -> list[str]:
+    """Failures to tell the owner about - each one ONCE, and only if it is still a problem:
+    - only failures since the previous watchdog check (so the same failure isn't emailed 5 times a day),
+    - and only if that workflow has not succeeded since (a failure that was fixed or retried is skipped)."""
     repo = os.environ["GITHUB_REPOSITORY"]
-    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    runs = _gh("GET", f"/repos/{repo}/actions/runs?status=failure&created=%3E{since}&per_page=20").get("workflow_runs", [])
-    return [f"{r['name']} ({r['event']}, {dt.datetime.fromisoformat(r['created_at'].replace('Z', '+00:00')).astimezone(NY):%a %I:%M %p}) "
-            f"<a href='{r['html_url']}'>open</a>" for r in runs if "watchdog" not in r["name"].lower()]
+    now = dt.datetime.now(dt.timezone.utc)
+    since = now - dt.timedelta(hours=hours)
+    me = os.environ.get("GITHUB_RUN_ID", "")
+    try:                                       # start of the window = the previous watchdog run
+        wd = _gh("GET", f"/repos/{repo}/actions/runs?per_page=30").get("workflow_runs", [])
+        prev = [r for r in wd if "watchdog" in r["name"].lower() and str(r["id"]) != me]
+        if prev:
+            since = max(since, dt.datetime.fromisoformat(prev[0]["created_at"].replace("Z", "+00:00")))
+    except Exception as e:
+        print("[watchdog] could not find the previous check:", e)
+    stamp = since.strftime("%Y-%m-%dT%H:%M:%SZ")
+    runs = _gh("GET", f"/repos/{repo}/actions/runs?status=failure&created=%3E{stamp}&per_page=20").get("workflow_runs", [])
+    out = []
+    for r in runs:
+        if "watchdog" in r["name"].lower():
+            continue
+        try:                                   # skip it if the same workflow has succeeded since
+            ok = _gh("GET", f"/repos/{repo}/actions/workflows/{r['workflow_id']}/runs?status=success&per_page=1"
+                            f"&created=%3E{r['created_at']}").get("total_count", 0)
+            if ok:
+                continue
+        except Exception:
+            pass
+        when = dt.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).astimezone(NY)
+        out.append(f"{r['name']} ({r['event']}, {when:%a %I:%M %p}) <a href='{r['html_url']}'>open</a>")
+    return out
 
 
 def run(bot: str, channels: list[tuple[str, object]], workflow: str, inputs_for, email, extra=None) -> int:
@@ -110,7 +135,7 @@ def run(bot: str, channels: list[tuple[str, object]], workflow: str, inputs_for,
         html += "".join(f"<p>⚠️ {n}</p>" for n in notes)
         html += "".join(f"<p>❗ {e}</p>" for e in errors)
         if fails:
-            html += "<p><b>Runs that failed in the last 24 hours:</b></p><ul>" + "".join(f"<li>{f}</li>" for f in fails) + "</ul>"
+            html += "<p><b>Runs that failed since the last check (and have not worked since):</b></p><ul>" + "".join(f"<li>{f}</li>" for f in fails) + "</ul>"
         try:
             email(f"{bot}: safety check found something", html)
             print("[watchdog] report emailed")
