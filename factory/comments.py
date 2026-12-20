@@ -42,6 +42,11 @@ COMMENTS:
 {comments}
 """
 
+# OWNER RULE (all channels): easy to understand - every reply in plain everyday words.
+PROMPT += ("\n\nEVERY REPLY: use simple everyday words that anyone understands on first read - even a person who "
+           "never went to school. Short, clear sentences. Same warmth and care - simple words, not less effort.")
+
+
 
 SALES = """
 You are also BookingGecko's friendly marketing rep on this channel. BookingGecko (bookinggecko.com) is an

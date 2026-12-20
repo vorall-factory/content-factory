@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from . import research, comments, google_io, pictures, render, script, social, thumb, trends, voice
+from . import gemini, plain, research, comments, google_io, pictures, render, script, social, thumb, trends, voice
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -225,6 +225,10 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
                 raise
             print(f"[factory] {e}: asking again")
             s = script.write(ch, [h["title"] for h in hist], ch["gemini_model"], minutes, pop, min_ratio=0.45)
+    # OWNER RULE (all channels): easy to understand for everyone - same quality, simpler words (factory/plain.py)
+    plain.simplify(s["scenes"], gemini.ask, ch["gemini_model"], ch["name"], text_key="say", caption_key=None, label="script")
+    if s.get("description"):
+        s["description"] = plain.simplify_text(s["description"], gemini.ask, ch["gemini_model"], ch["name"], label="description")
     scenes = s["scenes"]
     print(f'[factory] {ch["name"]}: "{s["title"]}" — {len(scenes)} scenes')
     vname = pick_voice(ch, s.get("voice"), hist)

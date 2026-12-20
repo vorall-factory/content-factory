@@ -10,6 +10,7 @@ import re
 from . import art
 from .art import FACES, POSES
 from .visuals import SETTINGS
+from . import plain
 from .gemini import ask
 
 WPM = 150   # Kokoro reads about 150 words a minute
@@ -17,6 +18,7 @@ WPM = 150   # Kokoro reads about 150 words a minute
 PROMPT = """You are the head writer of the YouTube channel "{name}".
 Channel subject: {niche}
 Tone: {tone}. Funny, interesting and easy to follow; never too serious, never boring.
+{plain_rule}
 Viewers love channels like {models}; write with the same kind of hook, pacing and structure
 (a strong cold open, then a clear numbered or step-by-step structure, a payoff at the end),
 but every idea and sentence must be your own original work.
@@ -198,6 +200,7 @@ def fix_count(out: dict) -> int | None:
 def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = "", min_ratio: float = 0.6) -> dict:
     words = minutes * WPM
     out = ask(PROMPT.format(
+        plain_rule=plain.RULE,
         name=ch["name"], niche=ch["niche"].strip(), tone=ch["tone"], models=", ".join(ch["models"]),
         promo=(("Promotion rule: " + ch["promo"].strip()) if ch.get("promo") else "")
               + (("\n" + NUMBER_RULE) if ch.get("numbers_rule") else ""),
