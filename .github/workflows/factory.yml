@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "Only this channel (inner_shadow, smart_biz, bookinggecko, jomimi); empty = all"
+        description: "Only this channel (inner_shadow, smart_biz, jomimi); empty = all"
         default: ""
       force:
         description: "Make a video now even if there's no slot today"
@@ -48,14 +48,11 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_API_KEY_INNER_SHADOW: ${{ secrets.GEMINI_API_KEY_INNER_SHADOW }}   # optional: one Google project per channel
       GEMINI_API_KEY_SMART_BIZ: ${{ secrets.GEMINI_API_KEY_SMART_BIZ }}
-      GEMINI_API_KEY_BOOKINGGECKO: ${{ secrets.GEMINI_API_KEY_BOOKINGGECKO }}
       GEMINI_API_KEY_JOMIMI: ${{ secrets.GEMINI_API_KEY_JOMIMI }}
       PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
       YT_INNER_SHADOW_REFRESH_TOKEN: ${{ secrets.YT_INNER_SHADOW_REFRESH_TOKEN }}
       YT_SMART_BIZ_REFRESH_TOKEN: ${{ secrets.YT_SMART_BIZ_REFRESH_TOKEN }}
       YT_JOMIMI_REFRESH_TOKEN: ${{ secrets.YT_JOMIMI_REFRESH_TOKEN }}
-      YT_BOOKINGGECKO_REFRESH_TOKEN: ${{ secrets.YT_BOOKINGGECKO_REFRESH_TOKEN }}
-      META_BOOKINGGECKO_TOKEN: ${{ secrets.META_BOOKINGGECKO_TOKEN }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

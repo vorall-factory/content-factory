@@ -103,64 +103,7 @@ channels:
     # OWNER RULE - TAGS: 400-450 characters of tags on every video, all in this channel's category; these fill the space
     tag_fill: ["business ideas", "entrepreneurship", "side hustle", "how to start a business", "make money", "small business", "passive income", "financial freedom", "money tips", "business tips", "wealth building", "online business", "startup", "personal finance", "how to get rich", "money habits", "entrepreneur mindset", "business explained", "smart biz tv", "business", "make money online", "side hustle ideas", "financial literacy", "money mindset", "how to build wealth", "business strategy", "small business ideas", "get rich", "investing for beginners", "success tips", "boring businesses"]
 
-  bookinggecko:
-    name: BookingGecko
-    secret: YT_BOOKINGGECKO_REFRESH_TOKEN
-    drive_folder: 1urrfWbM9k0SplYZUEC2lkzFDoZUfDIDR
-    publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
-    minutes: [7, 10]
-    voice: af_heart
-    voice_speed: 1.0
-    voices:
-      af_heart: "warm, friendly female (main)"
-      am_michael: "friendly, upbeat male, for hands-on trades (handyman, lawn care, detailing)"
-      bf_emma: "warm British female, for calm step-by-step guides"
-    mascot: bookinggecko
-    style:
-      paper: "#eef6ee"
-      floor: "#2f9e62"
-      ink: "#151515"
-      accent: "#c0392b"
-      title_font: Bangers-Regular.ttf
-      caption_font: Bangers-Regular.ttf
-      marker: ["#ffd23f", "#8ee3b0", "#7bdff2"]
-      thumb_bg: "#2f9e62"
-      thumb_frame: "#ffd23f"
-    niche: >
-      How to start and grow a service business (cleaning, fitness coaching, lawn care,
-      pet grooming, mobile detailing, tutoring, handyman...) in a fun, illustrated way.
-    promo: >
-      Every video naturally recommends BookingGecko (www.bookinggecko.com), the all-in-one
-      app for service businesses. Mention it once in the middle where it solves a problem just
-      discussed, and again in the outro with "start free at bookinggecko.com". Real facts you may use:
-      free booking website (yourname.bookinggecko.com), online booking 24/7 with instant prices,
-      book customers by phone and take their card in the app, automatic repeat bookings,
-      card saved at booking and charged on the day of service, deposits and no-show fees,
-      customers reschedule or cancel online, team app with checklists and job photos, payroll
-      with hours and tips, customer chat and Google review requests, no fee per booking.
-      Plans: Starter $19/month, Growing $49/month, Premium $99/month, and you can start free.
-      Angle: the businesses that win aren't working harder, they run on the right tools and system;
-      BookingGecko is that system, and it gives a small business a real edge over competitors still
-      using texts, paper and spreadsheets. Never invent features, prices or results.
-    link: https://www.bookinggecko.com/
-    link_line: |
-      🦎 Get BookingGecko, the all-in-one app for service businesses:
-      📲 How to install it (iPhone, Android, computer): https://www.bookinggecko.com/app
-      🚀 Start free for 30 days: https://app.bookinggecko.com/signup
-      🌐 {link}
-    comment_sales: true      # comments: help + invite real prospects to BookingGecko, email the leads
-    reel_cta: "TRY BOOKINGGECKO · LINK IN BIO"
-    # OWNER RULE: Instagram Reels are always 30 seconds on every channel (locked in factory/social.py)
-    meta:                    # BookingGecko Facebook Page + Instagram (ids filled in during the Meta sign-in)
-      page_id: "1488986344292782"         # BookingGecko Facebook Page
-      instagram_id: "17841455224020080"   # @bookinggecko
-      token_secret: META_BOOKINGGECKO_TOKEN
-    models: ["Mr. Know A Little", "Ali Abdaal"]
-    search_terms: ["how to start a cleaning business", "service business ideas", "how to get clients small business"]
-    tone: friendly, funny, encouraging, very practical
-    hashtags: ["#smallbusiness", "#servicebusiness", "#bookinggecko"]
-    # OWNER RULE - TAGS: 400-450 characters of tags on every video, all in this channel's category; these fill the space
-    tag_fill: ["small business", "service business", "start a cleaning business", "get more clients", "booking software", "scheduling app", "crm for small business", "small business tips", "lawn care business", "home service business", "entrepreneur", "small business marketing", "how to get clients", "business automation", "online booking", "cleaning business", "side hustle", "bookinggecko", "booking gecko", "service business ideas", "grow your business", "cleaning business tips", "pressure washing business", "mobile detailing business", "handyman business", "pet grooming business", "appointment booking app", "client scheduling", "customer retention"]
+  # BookingGecko moved to its own bot: vorall-factory/BookingGecko-Engine (DFZ-EcoBoost project), Dec 2026
 
   jomimi:
     name: JOMIMI
