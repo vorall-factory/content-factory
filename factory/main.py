@@ -20,6 +20,7 @@ import shutil
 import tempfile
 import time
 import traceback
+import zlib
 from zoneinfo import ZoneInfo
 
 import yaml
@@ -237,7 +238,7 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
     wav = os.path.join(work, "voice.wav")
     total = voice.narrate(scenes, vname, ch.get("voice_speed", 1.0) if vname == ch["voice"] else 1.0, wav)
     stickers = pictures.fetch([sc["sticker"] for sc in scenes], ch["style"], used)
-    render.prepare(scenes, ch, stickers)
+    render.prepare(scenes, ch, stickers, vseed=zlib.crc32(s["title"].encode()) % 100000)
     mp4 = os.path.join(work, "video.mp4")
     music = pick_music(drive, ch, work) if drive else None
     render.render(scenes, ch, total, wav, mp4, fps=cfg["fps"], seconds=seconds, bg_music=music)

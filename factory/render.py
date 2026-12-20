@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import art, visuals, voice
+from . import art, decor, visuals, voice
 
 W, H = art.W, art.H
 
@@ -114,12 +114,15 @@ def chapter_parts(text: str) -> tuple[int | None, str]:
     return None, (text or "").strip()
 
 
-def prepare(scenes: list[dict], ch: dict, stickers: dict) -> list[dict]:
+def prepare(scenes: list[dict], ch: dict, stickers: dict, vseed: int = 0) -> list[dict]:
+    """vseed: one number per video (from its title) - OWNER RULE: the same pose/scene never looks the same twice."""
+    import random as _random
     style = ch["style"]
     accent = tuple(c / 255 for c in art.hexrgb(style["accent"]))
     for i, sc in enumerate(scenes):
+        vr = _random.Random(vseed * 1000 + i)
         right = sc["layout"] == "right"
-        ms = 0.88 if sc["layout"] != "center" else 0.70
+        ms = (0.88 if sc["layout"] != "center" else 0.70) * vr.uniform(0.9, 1.04)
         person = sc.get("person")                      # story channels: a named generic character instead of the host
         kind, look = ("person", person["look"]) if person else (ch["mascot"], None)
         m = art.mascot(kind, sc["pose"], sc["face"], scale=ms, seed=i, accent=accent, look=look)
@@ -129,12 +132,13 @@ def prepare(scenes: list[dict], ch: dict, stickers: dict) -> list[dict]:
         sc["_m"], sc["_mb"] = _rgba(m), _rgba(b)
         floor_y = int(H * 0.80) if style.get("floor") else H - 70
         foot = floor_y + 25
+        nudge = vr.randint(-30, 50)                    # the host stands a little differently each time
         if sc["layout"] == "left":
-            sc["_mx"] = 60
+            sc["_mx"] = 60 + max(0, nudge)
         elif right:
-            sc["_mx"] = W - m.width - 60
+            sc["_mx"] = W - m.width - 60 - max(0, nudge)
         else:
-            sc["_mx"] = W // 2 - m.width // 2
+            sc["_mx"] = W // 2 - m.width // 2 + nudge
         sc["_my"] = foot - m.height
         if person:
             sc["_name"] = visuals.name_tag(person["name"], style)
@@ -203,12 +207,36 @@ def prepare(scenes: list[dict], ch: dict, stickers: dict) -> list[dict]:
             sc["_ty"] += 70
             if "_sy" in sc and sc["layout"] != "center":
                 sc["_sy"] += 70
+    # faint background drawing per scene (window, shelf, plant, city...) where nothing else is - never on
+    # scenes that already have their own setting or a chart/map
+    floor_y = int(H * 0.80) if style.get("floor") else H - 70
+    for i, sc in enumerate(scenes):
+        if "_bgx" in sc or "_v" in sc:
+            continue
+        avoid = [(0, H - 160, W, H), (0, 0, 700, 130)]
+        mh, mw = sc["_m"].shape[:2]
+        avoid.append((sc["_mx"], sc["_my"] - 20, sc["_mx"] + mw, sc["_my"] + mh))
+        th, tw = sc["_t"].shape[:2]
+        avoid.append((sc["_tx"], sc["_ty"], sc["_tx"] + tw, sc["_ty"] + th))
+        if "_s" in sc:
+            sh, sw = sc["_s"].shape[:2]
+            avoid.append((sc["_sx"], sc["_sy"] - 260, sc["_sx"] + sw, sc["_sy"] + sh))
+        try:
+            dec = decor.decor(style, vseed * 1000 + i * 37 + 5, avoid, floor_y)
+        except Exception as e:                         # a background is never worth losing a video over
+            print(f"[decor] scene {i}: skipped ({e})")
+            dec = None
+        if dec is not None:
+            sc["_deco"] = dec
     return scenes
 
 
 # ---------------------------------------------------------------- frames
 def frame_at(t: float, sc: dict, bg: np.ndarray, caps: Captions, idx: int) -> np.ndarray:
-    f = bg.copy()
+    if "_deco" in sc and "_bg" not in sc:              # this scene's own background, blended once
+        sc["_bg"] = bg.copy()
+        paste(sc["_bg"], sc["_deco"], 0, 0)
+    f = sc.get("_bg", bg).copy()
     lt = t - sc["start"]
     title_card = "_c" in sc and lt < voice.CARD
     if title_card:
@@ -305,6 +333,7 @@ def render(scenes: list[dict], ch: dict, total: float, wav: str | None, out_mp4:
     for i in range(n):
         t = i / fps
         while si + 1 < len(scenes) and t >= scenes[si + 1]["start"]:
+            scenes[si].pop("_bg", None)                # free the finished scene's background
             si += 1
         p.stdin.write(frame_at(t, scenes[si], bg, caps, si).tobytes())
         if i % (fps * 60) == 0:
