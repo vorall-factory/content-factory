@@ -91,15 +91,16 @@ def engine_folder(drive, ch) -> str:
     return drive.ensure_folder("_engine", ch["drive_folder"])
 
 
-def slot_today(ch: dict, now: dt.datetime) -> dt.datetime | None:
-    """The next publish slot that is still at least 60 minutes away: today's if there's time,
-    otherwise tomorrow's. With 5 AM slots, the evening runs make tomorrow morning's videos."""
+def slot_today(ch: dict, now: dt.datetime, taken: set[str] = frozenset()) -> dt.datetime | None:
+    """The next publish slot without a video that is still at least 60 minutes away.
+    WORK 2 DAYS AHEAD: it looks up to 2 days out, so the next video is already scheduled on YouTube and one bad
+    day (a key, an AI hiccup) never means a missed post."""
     tz = ZoneInfo(ch["timezone"])
     local = now.astimezone(tz)
-    for add in (0, 1):
+    for add in (0, 1, 2):
         day = local.date() + dt.timedelta(days=add)
         hhmm = ch["publish"].get(DAYS[day.weekday()])
-        if not hhmm:
+        if not hhmm or day.isoformat() in taken:
             continue
         h, m = map(int, hhmm.split(":"))
         t = dt.datetime(day.year, day.month, day.day, h, m, tzinfo=tz)
@@ -321,15 +322,17 @@ def run(args) -> int:
     made = 0
     for ch in chans:
         use_key(ch)
-        slot = None if args.force else slot_today(ch, now)    # force = an extra video for TODAY, ~45 min after it's made
         if not connected(ch) and not args.dry_run:
-            continue
-        if not args.force and slot is None:
             continue
         work = tempfile.mkdtemp(prefix=ch["key"] + "_")
         try:
             ef = engine_folder(drive, ch) if drive else None
             state = drive.read_json(ef, "state.json", {}) if drive else {}
+            taken = {h.get("slot_day") for h in state.get("history", []) if h.get("slot_day")}
+            slot = None if args.force else slot_today(ch, now, taken)   # force = an extra video for TODAY, ~45 min after it's made
+            if not args.force and slot is None:
+                shutil.rmtree(work, ignore_errors=True)
+                continue
             day = (slot or now).date().isoformat()
             if not args.force and any(h.get("slot_day") == day for h in state.get("history", [])):
                 print(f'[factory] {ch["name"]}: the video for {day} is already scheduled')
