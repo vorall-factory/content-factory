@@ -24,10 +24,8 @@ channels:
     minutes: [9, 13]
     voice: am_echo                # OWNER RULE (all channels except Nurse Marie Pierre): am_echo is the main narrator
     voice_speed: 0.95
-    voices:                       # OWNER RULE: the bot may pick one of the others when it clearly suits the video better
-      am_echo: "main narrator - clear, warm American male; use for most videos"
-      am_liam: "American male with a different, more casual energy - use when the video is better suited to it"
-      af_heart: "warm American female - use when a woman's voice is better for the story or the audience"
+    voices:                       # OWNER RULE (Dec 21 2026): am_echo ONLY - no switching to other voices
+      am_echo: "the only narrator - clear, warm American male"
     mascot: inner_shadow
     style:
       paper: "#e9e7e4"
@@ -78,10 +76,8 @@ channels:
     minutes: [8, 12]
     voice: am_echo                # OWNER RULE (all channels except Nurse Marie Pierre): am_echo is the main narrator
     voice_speed: 1.0
-    voices:                       # OWNER RULE: the bot may pick one of the others when it clearly suits the video better
-      am_echo: "main narrator - clear, warm American male; use for most videos"
-      am_liam: "American male with a different, more casual energy - use when the video is better suited to it"
-      af_heart: "warm American female - use when a woman's voice is better for the story or the audience"
+    voices:                       # OWNER RULE (Dec 21 2026): am_echo ONLY - no switching to other voices
+      am_echo: "the only narrator - clear, warm American male"
     mascot: smart_biz
     style:
       paper: "#efe6d2"
@@ -124,7 +120,7 @@ channels:
     visuals: true                     # timelines, number bars, maps, places and named cartoon people
     voice: am_echo                # OWNER RULE (JOMIMI, Dec 21 2026): am_echo ONLY - no switching to other voices
     voice_speed: 1.05
-    voices:
+    voices:                       # OWNER RULE (Dec 21 2026): am_echo ONLY - no switching to other voices
       am_echo: "the only narrator - clear, warm American male"
     # OWNER RULE: JOMIMI tells stories through time - chapter slides are titles ("The Garage Years"), never
     # numbered steps; numbers appear only when a video really is a list of items ("5 Companies That...").
