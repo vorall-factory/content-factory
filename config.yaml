@@ -122,12 +122,10 @@ channels:
     approx_numbers: false
     disclaimer: "ℹ️ Some years and numbers in this video may not be fully accurate. Please do your own research for exact dates and figures."
     visuals: true                     # timelines, number bars, maps, places and named cartoon people
-    voice: am_echo                # OWNER RULE (all channels except Nurse Marie Pierre): am_echo is the main narrator
+    voice: am_echo                # OWNER RULE (JOMIMI, Dec 21 2026): am_echo ONLY - no switching to other voices
     voice_speed: 1.05
-    voices:                       # OWNER RULE: the bot may pick one of the others when it clearly suits the video better
-      am_echo: "main narrator - clear, warm American male; use for most videos"
-      am_liam: "American male with a different, more casual energy - use when the video is better suited to it"
-      af_heart: "warm American female - use when a woman's voice is better for the story or the audience"
+    voices:
+      am_echo: "the only narrator - clear, warm American male"
     # OWNER RULE: JOMIMI tells stories through time - chapter slides are titles ("The Garage Years"), never
     # numbered steps; numbers appear only when a video really is a list of items ("5 Companies That...").
     # No "Intro"/"Outro" slides either - it's a story, not an essay.
