@@ -130,6 +130,7 @@ channels:
       af_heart: "warm American female - use when a woman's voice is better for the story or the audience"
     # OWNER RULE: JOMIMI tells stories through time - chapter slides are titles ("The Garage Years"), never
     # numbered steps; numbers appear only when a video really is a list of items ("5 Companies That...").
+    # No "Intro"/"Outro" slides either - it's a story, not an essay.
     structure: story
     mascot: jomimi
     style:

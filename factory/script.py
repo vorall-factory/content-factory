@@ -85,7 +85,7 @@ CHAPTER_RULE = {
     "story": ("\"only when a new part of the story starts, else empty string. Story chapters are short titles with NO number "
               "and no 'Step', e.g. 'The Garage Years', 'The Big Bet', 'Everything Falls Apart' (a year in front only when "
               "you are sure of it, e.g. '1976 · The Garage'). Only a video that really is a list numbers its items "
-              "('1. ...', '2. ...'). Intro/outro sections have no number.\""),
+              "('1. ...', '2. ...'). The opening and the ending get NO chapter (empty string): never 'Intro', 'Outro' or 'Conclusion'.\""),
 }
 
 VISUALS = """
@@ -167,6 +167,7 @@ _WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"
           "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
           "nineteen", "twenty"]
 _CHAP = re.compile(r"^\s*(?:#|no\.?\s*|number\s+|step\s+|part\s+|sign\s+|tip\s+|rule\s+)?(\d{1,2})\s*[\.\):\-–—]?\s+", re.I)
+_ESSAY = re.compile(r"^\s*(intro|introduction|outro|conclusion|wrap[- ]?up|the end|final thoughts|summary)\s*[.!:]?\s*$", re.I)
 _COUNT = re.compile(r"(?<![\$\d.,])\b(\d{1,2}|" + "|".join(_WORDS[3:]) + r")\b(?![\d%x])", re.I)
 
 
@@ -269,6 +270,11 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
                 fixed += 1
         if fixed:
             print(f"[script] story video: removed the numbers from {fixed} chapter titles")
+    if ch.get("structure") == "story":
+        # OWNER RULE (JOMIMI): it's a story, not an essay - no "Intro"/"Outro" slides on screen.
+        for sc in out["scenes"]:
+            if _ESSAY.match(sc.get("chapter") or ""):
+                sc["chapter"] = ""
     if ch.get("approx_numbers"):                     # optional forced softening - OFF by owner rule
         for sc in scenes:
             sc["say"] = approx_numbers(sc["say"])
