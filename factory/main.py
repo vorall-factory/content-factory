@@ -233,6 +233,7 @@ def make_video(ch: dict, cfg: dict, drive, state: dict, work: str, minutes: int 
         s["description"] = plain.simplify_text(s["description"], gemini.ask, ch["gemini_model"], ch["name"], label="description")
     scenes = s["scenes"]
     print(f'[factory] {ch["name"]}: "{s["title"]}" — {len(scenes)} scenes')
+    print(f'[factory] {ch["name"]} chapters: ' + " | ".join(sc["chapter"] for sc in scenes if sc.get("chapter")))
     vname = pick_voice(ch, s.get("voice"), hist)
     s["voice_used"] = vname
     print(f"[voice] {vname}")
