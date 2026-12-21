@@ -114,6 +114,43 @@ def chapter_parts(text: str) -> tuple[int | None, str]:
     return None, (text or "").strip()
 
 
+_BG_LOGO = []
+
+
+def bookinggecko_logo() -> Image.Image | None:
+    """OWNER RULE (every channel that promotes BookingGecko): when the narrator mentions BookingGecko, the real
+    BookingGecko logo (assets/brand/bookinggecko_logo.png) drops into the scene on a clean white card."""
+    if _BG_LOGO:
+        return _BG_LOGO[0]
+    import os
+    from PIL import ImageDraw, ImageFilter
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "brand", "bookinggecko_logo.png")
+    if not os.path.exists(path):
+        return None
+    logo = Image.open(path).convert("RGBA")
+    a = np.asarray(logo).copy()
+    white = (a[..., 0] > 245) & (a[..., 1] > 245) & (a[..., 2] > 245)
+    a[white, 3] = 0
+    logo = Image.fromarray(a)
+    logo = logo.crop(logo.getbbox() or (0, 0, logo.width, logo.height))
+    lw = 560
+    logo = logo.resize((lw, int(logo.height * lw / logo.width)), Image.LANCZOS)
+    pad = 34
+    card = Image.new("RGBA", (lw + pad * 2 + 24, logo.height + pad * 2 + 24), (0, 0, 0, 0))
+    sh = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle([12, 18, card.width - 12, card.height - 6], 28, fill=(0, 0, 0, 90))
+    card = Image.alpha_composite(card, sh.filter(ImageFilter.GaussianBlur(8)))
+    ImageDraw.Draw(card).rounded_rectangle([12, 12, card.width - 12, card.height - 12], 28, fill=(255, 255, 255, 255))
+    card.alpha_composite(logo, (12 + pad, 12 + pad))
+    _BG_LOGO.append(card)
+    return card
+
+
+def _mentions_bookinggecko(sc: dict) -> bool:
+    t = " ".join(str(sc.get(k) or "") for k in ("say", "text", "caption")).lower()
+    return "bookinggecko" in t or "booking gecko" in t
+
+
 def prepare(scenes: list[dict], ch: dict, stickers: dict, vseed: int = 0) -> list[dict]:
     """vseed: one number per video (from its title) - OWNER RULE: the same pose/scene never looks the same twice."""
     import random as _random
@@ -176,6 +213,8 @@ def prepare(scenes: list[dict], ch: dict, stickers: dict, vseed: int = 0) -> lis
         sc["_wtimes"] = times
         # sticker
         st = stickers.get(sc["sticker"]) if sc["sticker"] else None
+        if _mentions_bookinggecko(sc):                 # OWNER RULE: BookingGecko mentioned -> its real logo on screen
+            st = bookinggecko_logo() or st
         if st is not None:
             sc["_s"] = _rgba(st)
             sh, sw = sc["_s"].shape[:2]
