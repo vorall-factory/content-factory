@@ -20,7 +20,7 @@ Channel subject: {niche}
 Tone: {tone}. Funny, interesting and easy to follow; never too serious, never boring.
 {plain_rule}
 Viewers love channels like {models}; write with the same kind of hook, pacing and structure
-(a strong cold open, then a clear numbered or step-by-step structure, a payoff at the end),
+(a strong cold open, then {structure}, a payoff at the end),
 but every idea and sentence must be your own original work.
 {promo}
 Recent videos on this channel (do NOT repeat these topics or titles): {recent}
@@ -53,7 +53,7 @@ Return JSON:
  "thumb_sticker": "1-3 word picture idea for the thumbnail (e.g. 'brain', 'money bag')",
  "scenes": [
    {{
-     "chapter": "only when a new section starts, else empty string. Numbered list items start with their number, e.g. '1. The Silent Treatment', '2. The Jesting Jab' (count from 1, in order). Intro/outro sections have no number.",
+     "chapter": {chapter_rule},
      "say": "1 to 3 sentences of narration (15-45 words). Conversational, vivid, a joke now and then.",
      "words": "1 to 6 words to write big on screen, taken from or summing up the narration",
      "hl": [indexes (0-based) of the 1-2 most important words in "words"],
@@ -70,6 +70,23 @@ if the title or intro promises a number of items ("5 ways", "7 signs"), the scri
 that many numbered chapters, and every mention of the count must use that same number; the last scene asks viewers to comment
 something specific. No hashtags, no emojis, no stage directions inside "say".
 {visuals}"""
+
+# How a video is built. Most channels are lists ("7 signs..."); JOMIMI (structure: story) tells stories through
+# time, so its chapters are titles, never steps - numbers only when a video really is a list of items.
+STRUCTURE = {
+    "list": "a clear numbered or step-by-step structure",
+    "story": ("a story told in order through time, chapter by chapter - NOT a numbered list and NOT steps "
+              "(only a video that really is a list of separate items, e.g. '5 Companies That Almost Went Bankrupt', "
+              "numbers its items)"),
+}
+CHAPTER_RULE = {
+    "list": ("\"only when a new section starts, else empty string. Numbered list items start with their number, "
+             "e.g. '1. The Silent Treatment', '2. The Jesting Jab' (count from 1, in order). Intro/outro sections have no number.\""),
+    "story": ("\"only when a new part of the story starts, else empty string. Story chapters are short titles with NO number "
+              "and no 'Step', e.g. 'The Garage Years', 'The Big Bet', 'Everything Falls Apart' (a year in front only when "
+              "you are sure of it, e.g. '1976 · The Garage'). Only a video that really is a list numbers its items "
+              "('1. ...', '2. ...'). Intro/outro sections have no number.\""),
+}
 
 VISUALS = """
 STORY VISUALS (this channel): scenes may also carry these optional keys.
@@ -205,6 +222,8 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
         promo=(("Promotion rule: " + ch["promo"].strip()) if ch.get("promo") else "")
               + (("\n" + NUMBER_RULE) if ch.get("numbers_rule") else ""),
         recent=recent[-30:] or "none yet", popular=popular or "(not available today; use what you know is popular)", minutes=minutes, words=words, scenes=round(words / 32),
+        structure=STRUCTURE.get(ch.get("structure", "list"), STRUCTURE["list"]),
+        chapter_rule=CHAPTER_RULE.get(ch.get("structure", "list"), CHAPTER_RULE["list"]),
         faces=FACES, poses=POSES,
         voices="; ".join(f"{k} = {v}" for k, v in (ch.get("voices") or {ch["voice"]: "main"}).items()),
         visuals=VISUALS.format(settings=SETTINGS, skins=list(art.SKINS), hairs=list(art.HAIRS),
@@ -240,6 +259,16 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
     out["scenes"] = scenes
     out["title"] = _clean(out.get("title"))[:100]
     fix_count(out)
+    if ch.get("structure") == "story" and not _COUNT.search(out.get("title", "")):
+        # A story (no "5 ways"-style promise in the title) never shows numbered/step chapter slides.
+        fixed = 0
+        for sc in out["scenes"]:
+            m = _CHAP.match(sc.get("chapter") or "")
+            if m:
+                sc["chapter"] = sc["chapter"][m.end():].strip() or sc["chapter"]
+                fixed += 1
+        if fixed:
+            print(f"[script] story video: removed the numbers from {fixed} chapter titles")
     if ch.get("approx_numbers"):                     # optional forced softening - OFF by owner rule
         for sc in scenes:
             sc["say"] = approx_numbers(sc["say"])

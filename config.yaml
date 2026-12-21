@@ -128,6 +128,9 @@ channels:
       am_echo: "main narrator - clear, warm American male; use for most videos"
       am_liam: "American male with a different, more casual energy - use when the video is better suited to it"
       af_heart: "warm American female - use when a woman's voice is better for the story or the audience"
+    # OWNER RULE: JOMIMI tells stories through time - chapter slides are titles ("The Garage Years"), never
+    # numbered steps; numbers appear only when a video really is a list of items ("5 Companies That...").
+    structure: story
     mascot: jomimi
     style:
       paper: "#fff6dc"
