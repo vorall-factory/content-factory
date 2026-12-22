@@ -338,6 +338,14 @@ def run(args) -> int:
             if not args.force and any(h.get("slot_day") == day for h in state.get("history", [])):
                 print(f'[factory] {ch["name"]}: the video for {day} is already scheduled')
                 continue
+            if slot and not args.dry_run:           # a dead login shows up now, not after an hour of drawing
+                there = google_io.patiently(lambda: yt_for(ch).video_at(slot))
+                if there:                           # uploaded, but an earlier run died before writing it down
+                    print(f'[safety] {ch["name"]}: "{there["title"]}" is already on YouTube for {slot:%a %b %d %I:%M %p} - added to the records')
+                    state.setdefault("history", []).append({"slot_day": day, "made": now.strftime("%Y%m%d_%H%M%S"),
+                        "video_id": there["id"], "title": there["title"], "topic": there["title"], "publish_at": slot.isoformat()})
+                    drive.write_json(ef, "state.json", state)
+                    continue
             v = None
             for attempt in range(1, 4):             # a bad AI answer or render hiccup never stops the channel
                 try:
@@ -346,7 +354,7 @@ def run(args) -> int:
                 except Exception as e:
                     print(f'[factory] {ch["name"]}: attempt {attempt} failed ({str(e)[:200]})')
                     traceback.print_exc()
-                    if attempt == 3:
+                    if attempt == 3 or google_io.is_fatal(e):
                         raise
                     shutil.rmtree(work, ignore_errors=True)
                     os.makedirs(work, exist_ok=True)

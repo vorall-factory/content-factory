@@ -33,6 +33,36 @@ _TLDS = "com|net|org|io|co|tv|app|ai|us|me|info|biz|dev|shop|store|online|site|n
 DOMAIN_RE = re.compile(r"(?:https?://)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:" + _TLDS + r"))\b(/[\w\-/?=&%#]*)?", re.I)
 
 
+# Scripts sometimes write a website the way it is said ("vorall tech dot com"). real_sites() turns that back into the real
+# address ("voralltech.com") BEFORE anything is spoken or shown, so captions, bubbles and titles always show the real one.
+# "The dot com bubble" and the like are left alone.
+_NOT_SITE = {"the", "a", "an", "this", "that", "these", "those", "of", "and", "or", "in", "on", "at", "to", "with", "by", "from",
+             "during", "after", "before", "first", "big", "early", "late", "every", "about", "new", "old", "its", "his", "her",
+             "their", "your", "our", "my", "is", "was", "like", "as", "than", "any", "some", "no", "for", "into", "called"}
+_ERA = r"(?!\s*(?:bubble|boom|crash|bust|burst|era|age|craze|mania|company|companies|compan|startups?|stocks?|days|world|years|millionaires?|billionaires?|collapse|gold rush|business(?:es)?|wave|frenzy|fever))"
+_DOT = r"\s*(?:\bdot\b|\.)\s*"
+_NAME_RES = [(re.compile(r"\b" + r"\s*".join(re.escape(c) for c in k) + _DOT + r"com\b", re.I), k + ".com") for k in _SPOKEN_NAMES]
+_SAID_RE = re.compile(r"\b((?:[a-z0-9-]+\s+dot\s+)+)(com|net|org|io|co|tv|app|ai|dev|shop|store|online)\b" + _ERA, re.I)
+
+
+def real_sites(text: str) -> str:
+    """'visit vorall tech dot com' -> 'visit voralltech.com' (upper case stays upper case)."""
+    text = str(text or "")
+    keep = lambda m, s: s.upper() if m.group(0).isupper() else s
+    for rx, site in _NAME_RES:
+        text = rx.sub(lambda m: keep(m, site), text)
+
+    def said(m):
+        names = re.split(r"\s+dot\s+", m.group(1).strip() + " ", flags=re.I)
+        names = [n.strip() for n in names if n.strip()]
+        names[-1] = re.sub(r"\s+dot$", "", names[-1], flags=re.I)
+        if names[0].lower() in _NOT_SITE or names[0].isdigit():
+            return m.group(0)
+        return keep(m, ".".join(names + [m.group(2)]).lower())
+    text = _SAID_RE.sub(said, text)
+    return re.sub(r"\b(www|app)\s+dot\s+(?=[a-z0-9-]+\.)", r"\1.", text, flags=re.I)
+
+
 def say_domain(domain: str) -> str:
     return " dot ".join(_SPOKEN_NAMES.get(p.lower(), p.lower()) for p in domain.split("."))
 
@@ -61,6 +91,7 @@ def _say(text: str, voice: str, speed: float):
     """Return (audio float32, [(word, start, end)])."""
     pipe = _pipe(voice)
     chunks, words, off = [], [], 0.0
+    text = real_sites(text)                             # captions show the real address, never "dot com"
     original, text = text, speakable(text)              # OWNER RULE: websites are spoken "dot com"
     for r in pipe(text, voice=voice, speed=speed, split_pattern=r"\n+"):
         if r.audio is None:

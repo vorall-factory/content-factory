@@ -12,6 +12,8 @@ import json
 import os
 from email.mime.text import MIMEText
 import base64
+import time
+import datetime as dt
 
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -102,6 +104,12 @@ class Drive:
         return dest
 
     def read_json(self, folder_id: str, name: str, default):
+        return patiently(lambda: self._read_json_once(folder_id, name, default))
+
+    def write_json(self, folder_id: str, name: str, obj):
+        return patiently(lambda: self._write_json_once(folder_id, name, obj))
+
+    def _read_json_once(self, folder_id: str, name: str, default):
         r = self.svc.files().list(q=f"name = '{name}' and '{folder_id}' in parents and trashed = false",
                                   fields="files(id)", supportsAllDrives=True,
                                   includeItemsFromAllDrives=True).execute(num_retries=3)
@@ -122,7 +130,7 @@ class Drive:
     def delete(self, file_id: str):
         self.svc.files().delete(fileId=file_id, supportsAllDrives=True).execute(num_retries=3)
 
-    def write_json(self, folder_id: str, name: str, obj):
+    def _write_json_once(self, folder_id: str, name: str, obj):
         body = io.BytesIO(json.dumps(obj, indent=1).encode())
         media = MediaIoBaseUpload(body, mimetype="application/json", resumable=False)
         r = self.svc.files().list(q=f"name = '{name}' and '{folder_id}' in parents and trashed = false",
@@ -193,6 +201,28 @@ def fit_tags(raw: list) -> list[str]:
         print(f"[tags] only {n} characters of tags (rule: {TAGS_MIN}-{TAGS_MAX}) - posting anyway; add more to the channel's tag_fill list")
     return tags
 
+# ---------------------------------------------------------------- crash protection
+# Errors that trying again today can't fix: an expired login or a used-up YouTube limit.
+FATAL = ("invalid_grant", "quotaexceeded", "uploadlimitexceeded", "youtubesignuprequired", "insufficientpermissions",
+         "insufficient authentication scopes", "accountsuspended", "channelclosed")
+
+
+def is_fatal(err) -> bool:
+    return any(w in str(err).lower() for w in FATAL)
+
+
+def patiently(step, tries: int = 4):
+    """A small step that must not be lost: tried again for a few minutes when Google has a hiccup."""
+    for i in range(1, tries + 1):
+        try:
+            return step()
+        except Exception as e:
+            if i == tries or is_fatal(e):
+                raise
+            print(f"[safety] {str(e)[:150]} - trying again")
+            time.sleep(20 * i)
+
+
 class YouTube:
     def __init__(self, env: str):
         self._creds = _creds(env, YT_SCOPES)
@@ -246,7 +276,36 @@ class YouTube:
         vids.sort(key=lambda v: int(v["statistics"].get("viewCount", 0)), reverse=True)
         return [v["snippet"]["title"] for v in vids[:n]]
 
-    def upload(self, path: str, meta: dict, publish_at_iso: str, category_id: str = "10",
+    def video_at(self, when, minutes: int = 5) -> dict | None:
+        """{"id", "title"} of the channel's full video (not a Short) set to go public at that time, or None."""
+        uploads = self.channel()["contentDetails"]["relatedPlaylists"]["uploads"]
+        ids = [i["contentDetails"]["videoId"] for i in self.svc.playlistItems().list(
+            part="contentDetails", playlistId=uploads, maxResults=50).execute(num_retries=3).get("items", [])]
+        for v in self.svc.videos().list(part="status,snippet", id=",".join(ids)).execute(num_retries=3).get("items", []) if ids else []:
+            at = v["status"].get("publishAt")
+            if (at and "#shorts" not in v["snippet"]["title"].lower()
+                    and abs((dt.datetime.fromisoformat(at.replace("Z", "+00:00")) - when).total_seconds()) <= minutes * 60):
+                return {"id": v["id"], "title": v["snippet"]["title"]}
+        return None
+
+    def upload(self, path: str, meta: dict, publish_at_iso: str, **k) -> str:
+        """The video is already made, so when an upload stops only the upload is tried again. Before each new try it looks
+        whether YouTube got the video after all - never two copies."""
+        for n in (1, 2, 3):
+            try:
+                return self._upload_once(path, meta, publish_at_iso, **k)
+            except Exception as e:
+                if n == 3 or is_fatal(e):
+                    raise
+                print(f"[safety] upload stopped ({str(e)[:150]}) - trying the upload again")
+                time.sleep(60 * n)
+                if "#shorts" not in meta["title"].lower():
+                    got = patiently(lambda: self.video_at(dt.datetime.fromisoformat(publish_at_iso.replace("Z", "+00:00"))))
+                    if got and got["title"] == safe_meta(meta)["title"]:
+                        print("[safety] YouTube already has it")
+                        return got["id"]
+
+    def _upload_once(self, path: str, meta: dict, publish_at_iso: str, category_id: str = "10",
                ai_disclosure: bool = False, notify: bool = True) -> str:
         meta = safe_meta(meta)                     # YouTube rejects < > and over-long titles
         body = {

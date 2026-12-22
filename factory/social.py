@@ -136,7 +136,7 @@ class Meta:
 
 
 def _esc(t: str) -> str:
-    return t.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\u2019").replace("%", "\\%")
+    return t.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\u2019")   # "%" needs nothing: expansion=none (else the whole line vanishes)
 
 
 def vertical(video: str, ch: dict, title: str, out: str, length: float = 75.0, cta: str | None = None) -> str:
@@ -153,9 +153,9 @@ def vertical(video: str, ch: dict, title: str, out: str, length: float = 75.0, c
     lines.append(cur)
     lines = lines[:4]
     cta = cta or ch.get("reel_cta", "FULL VIDEO ON YOUTUBE")
-    draws = [f"drawtext=fontfile='{font}':text='{_esc(l)}':fontsize=86:fontcolor=white:"
+    draws = [f"drawtext=expansion=none:fontfile='{font}':text='{_esc(l)}':fontsize=86:fontcolor=white:"
              f"x=(w-text_w)/2:y={170 + i * 100}:borderw=6:bordercolor=black" for i, l in enumerate(lines)]
-    draws.append(f"drawtext=fontfile='{font}':text='{_esc(cta)}':fontsize=66:fontcolor={ch['style']['marker'][0]}:"
+    draws.append(f"drawtext=expansion=none:fontfile='{font}':text='{_esc(cta)}':fontsize=66:fontcolor={ch['style']['marker'][0]}:"
                  "x=(w-text_w)/2:y=h-380:borderw=5:bordercolor=black")
     vf = ("[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
           "boxblur=24:2,eq=brightness=-0.12[bg];[b]scale=1080:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,"

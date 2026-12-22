@@ -5,12 +5,14 @@ words shown on screen (with the key ones highlighted), the mascot's pose and fac
 optional picture to stick on the page (searched on Pixabay)."""
 from __future__ import annotations
 
+import json
 import re
 
 from . import art
 from .art import FACES, POSES
 from .visuals import SETTINGS
 from . import plain
+from . import voice
 from .gemini import ask
 
 WPM = 150   # Kokoro reads about 150 words a minute
@@ -215,8 +217,94 @@ def fix_count(out: dict) -> int | None:
     return old
 
 
+def _scene(sc: dict, ch: dict) -> dict | None:
+    """One scene as the renderer needs it; None when it has nothing to say."""
+    if not isinstance(sc, dict):
+        return None
+    say = _clean(voice.real_sites(sc.get("say")))
+    if not say:
+        return None
+    w = _clean(voice.real_sites(sc.get("words"))).upper().split()[:6] or say.upper().split()[:3]
+    hl = [i for i in (sc.get("hl") if isinstance(sc.get("hl"), list) else []) if isinstance(i, int) and 0 <= i < len(w)][:2]
+    return {
+        "chapter": _clean(sc.get("chapter")),
+        "say": say, "words": w, "hl": hl or [len(w) - 1],
+        "pose": sc.get("pose") if sc.get("pose") in POSES else "stand",
+        "face": sc.get("face") if sc.get("face") in FACES else "happy",
+        "sticker": _clean(sc.get("sticker"))[:40],
+        "layout": sc.get("layout") if sc.get("layout") in ("left", "right", "center") else "left",
+        **({"visual": sc["visual"] if isinstance(sc.get("visual"), dict) else None,
+            "setting": sc.get("setting") if sc.get("setting") in SETTINGS else "",
+            "person": ({"name": _clean(sc["person"].get("name"))[:30], "look": art.person_look(sc["person"].get("look"))}
+                       if isinstance(sc.get("person"), dict) and _clean(sc["person"].get("name")) else None)}
+           if ch.get("visuals") else {}),
+    }
+
+
+ADD_SCENES = """You are the head writer of the YouTube channel "{name}". The script below is good but too SHORT: it needs about {need} more
+words of narration (about {n} more scenes) so the video reaches its full length.
+Title: {title}
+{plain_rule}
+{extra}
+SCRIPT NOW (i = scene number): {scenes}
+
+Write the missing scenes. Each one goes right after an existing scene and must flow naturally from it into the next one.
+Add real value, never filler: a clear example, a short true-to-life story, the exact steps, what it costs or saves, the common
+mistake and how to fix it, what to say word for word, what happened next. Spread them over the whole video, most where the
+script is thinnest. Never repeat or rephrase something the script already says, never add a new numbered item, never add
+scenes before scene 0 or after the last scene.
+Return JSON: {{"add": [{{"after": scene number, "say": "1 to 3 sentences, 20-45 words", "words": "1 to 6 words to write big on
+ screen", "hl": [0-based indexes of the 1-2 most important of those words], "pose": one of {poses}, "face": one of {faces},
+ "sticker": "a simple concrete picture (1-3 words) or empty string", "layout": "left" | "right" | "center"}}]}}
+{visuals}"""
+
+MIN_WORDS = 1290          # OWNER RULE: never under 8 minutes (about 8.4 minutes at 150 words a minute)
+
+
+def _spoken(scenes: list[dict]) -> int:
+    return sum(len(s["say"].split()) for s in scenes)
+
+
+def lengthen(scenes: list[dict], ch: dict, model: str, goal: int, title: str, visuals: str) -> None:
+    """Adds new scenes to a script that came back short, until it reaches `goal` words. Changes `scenes` in place, never raises."""
+    key = lambda t: " ".join(re.findall(r"[a-z0-9]+", t.lower()))
+    for _ in range(4):
+        have = _spoken(scenes)
+        if have >= goal or len(scenes) < 3:
+            return
+        need = min(goal - have + 60, 650)
+        try:
+            out = ask(ADD_SCENES.format(
+                name=ch["name"], need=need, n=max(2, round(need / 32)), title=title, plain_rule=plain.RULE,
+                extra=NUMBER_RULE if ch.get("numbers_rule") else "", poses=POSES, faces=FACES, visuals=visuals,
+                scenes=json.dumps([{"i": i, "chapter": s["chapter"], "say": s["say"]} for i, s in enumerate(scenes)],
+                                  ensure_ascii=False)), model, 0.9)
+            rows = out.get("add") if isinstance(out, dict) else out
+            seen, new = {key(s["say"]) for s in scenes}, []
+            for r in rows if isinstance(rows, list) else []:
+                sc = _scene(r, ch) if isinstance(r, dict) else None
+                at = r.get("after") if isinstance(r, dict) else None
+                if not sc or not isinstance(at, int) or not 0 <= at <= len(scenes) - 2 or key(sc["say"]) in seen:
+                    continue
+                if have + _spoken([x for _, x in new]) > goal * 1.12:
+                    break
+                seen.add(key(sc["say"]))
+                new.append((at, dict(sc, chapter="")))
+        except Exception as e:
+            print(f"[script] could not add scenes: {str(e)[:150]}")
+            return
+        if not new:
+            print("[script] no usable extra scenes came back")
+            continue
+        for at in sorted({a for a, _ in new}, reverse=True):
+            scenes[at + 1:at + 1] = [x for a, x in new if a == at]
+        print(f"[script] was short: added {len(new)} scenes, {have} -> {_spoken(scenes)} words (goal {goal})")
+
+
 def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = "", min_ratio: float = 0.6) -> dict:
     words = minutes * WPM
+    visuals = VISUALS.format(settings=SETTINGS, skins=list(art.SKINS), hairs=list(art.HAIRS),
+                             hair_styles=art.HAIR_STYLES, outfits=art.OUTFITS, colors=list(art.COLORS)) if ch.get("visuals") else ""
     out = ask(PROMPT.format(
         plain_rule=plain.RULE,
         name=ch["name"], niche=ch["niche"].strip(), tone=ch["tone"], models=", ".join(ch["models"]),
@@ -227,33 +315,18 @@ def write(ch: dict, recent: list[str], model: str, minutes: int, popular: str = 
         chapter_rule=CHAPTER_RULE.get(ch.get("structure", "list"), CHAPTER_RULE["list"]),
         faces=FACES, poses=POSES,
         voices="; ".join(f"{k} = {v}" for k, v in (ch.get("voices") or {ch["voice"]: "main"}).items()),
-        visuals=VISUALS.format(settings=SETTINGS, skins=list(art.SKINS), hairs=list(art.HAIRS),
-                               hair_styles=art.HAIR_STYLES, outfits=art.OUTFITS, colors=list(art.COLORS))
-        if ch.get("visuals") else ""), model)
+        visuals=visuals), model)
     if isinstance(out, list):                    # Gemini sometimes answers with a bare list: use it, don't crash
         out = out[0] if len(out) == 1 and isinstance(out[0], dict) and "scenes" in out[0] else {"scenes": out}
     if not isinstance(out, dict) or not out.get("scenes"):
         raise RuntimeError("Gemini did not return a script")
-    scenes = []
-    for sc in out["scenes"]:
-        say = _clean(sc.get("say"))
-        if not say:
-            continue
-        w = _clean(sc.get("words")).upper().split()[:6] or say.upper().split()[:3]
-        hl = [i for i in sc.get("hl", []) if isinstance(i, int) and 0 <= i < len(w)][:2]
-        scenes.append({
-            "chapter": _clean(sc.get("chapter")),
-            "say": say, "words": w, "hl": hl or [len(w) - 1],
-            "pose": sc.get("pose") if sc.get("pose") in POSES else "stand",
-            "face": sc.get("face") if sc.get("face") in FACES else "happy",
-            "sticker": _clean(sc.get("sticker"))[:40],
-            "layout": sc.get("layout") if sc.get("layout") in ("left", "right", "center") else "left",
-            **({"visual": sc["visual"] if isinstance(sc.get("visual"), dict) else None,
-                "setting": sc.get("setting") if sc.get("setting") in SETTINGS else "",
-                "person": ({"name": _clean(sc["person"].get("name"))[:30], "look": art.person_look(sc["person"].get("look"))}
-                           if isinstance(sc.get("person"), dict) and _clean(sc["person"].get("name")) else None)}
-               if ch.get("visuals") else {}),
-        })
+    scenes = [x for x in (_scene(sc, ch) for sc in out["scenes"]) if x]
+    for k in ("title", "description", "thumb_text", "topic"):
+        if isinstance(out.get(k), str):
+            out[k] = voice.real_sites(out[k])
+    if _spoken(scenes) < words * 0.25:
+        raise RuntimeError(f"Script too short ({_spoken(scenes)} words for {minutes} min)")
+    lengthen(scenes, ch, model, max(MIN_WORDS, round(words * 0.95)), str(out.get("title") or ""), visuals)
     total = sum(len(s["say"].split()) for s in scenes)
     if total < words * min_ratio:
         raise RuntimeError(f"Script too short ({total} words for {minutes} min)")

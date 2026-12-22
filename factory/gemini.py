@@ -22,7 +22,7 @@ def ask(prompt: str, model: str = "gemini-flash-latest", temperature: float = 1.
                 r = requests.post(URL.format(model=m), params={"key": key}, timeout=300, json={
                     "contents": [{"parts": [{"text": prompt}]}],
                     "generationConfig": {"responseMimeType": "application/json", "temperature": temperature,
-                                         "maxOutputTokens": 16384},
+                                         "maxOutputTokens": 40000},
                 })
                 if r.status_code == 404:
                     last = f"{m}: 404"
