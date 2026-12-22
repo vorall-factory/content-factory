@@ -65,7 +65,13 @@ jobs:
           key: kokoro-82m-v1
       - name: Install
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg libcairo2 > /dev/null
+          # a slow Ubuntu server is dropped after 3 minutes and asked again (only the download is cut, never the install)
+          APT="-qq -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20"
+          for i in 1 2 3; do
+            sudo timeout 180 apt-get $APT update && sudo timeout 180 apt-get $APT install -y --download-only espeak-ng ffmpeg libcairo2 > /dev/null && break
+            echo "Ubuntu download was slow - trying again"; sleep 10
+          done
+          sudo NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive apt-get $APT install -y espeak-ng ffmpeg libcairo2 > /dev/null
           pip install -q "torch<2.10" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
           # an optional spaCy add-on that crashes on new PyTorch; Kokoro doesn't need it
