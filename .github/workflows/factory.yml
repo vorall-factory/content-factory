@@ -76,6 +76,11 @@ jobs:
           pip install -q -r requirements.txt
           # an optional spaCy add-on that crashes on new PyTorch; Kokoro doesn't need it
           pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
+          # the voice tool's small language file: asked for again if GitHub's download server is busy (it stopped a run on Dec 25, 2026)
+          for i in 1 2 3 4 5 6; do
+            python -c "import en_core_web_sm" 2>/dev/null && break
+            python -m spacy download en_core_web_sm > /dev/null 2>&1 || { echo "language file: server busy - trying again"; sleep $((i * 30)); }
+          done
           python -c "import spacy; spacy.load" && echo "voice tools OK"
       - name: Run
         run: |
