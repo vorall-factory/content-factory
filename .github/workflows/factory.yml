@@ -76,6 +76,7 @@ jobs:
           pip install -q -r requirements.txt
           # an optional spaCy add-on that crashes on new PyTorch; Kokoro doesn't need it
           pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
+          pip install -q --no-deps tools/en_core_web_sm-3.8.0-py3-none-any.whl || true      # the voice tool's language file: our own copy, nothing to download
           # the voice tool's small language file: asked for again if GitHub's download server is busy (it stopped a run on Dec 25, 2026)
           for i in 1 2 3 4 5 6; do
             python -c "import en_core_web_sm" 2>/dev/null && break

@@ -15,6 +15,7 @@ import base64
 import time
 import datetime as dt
 
+from google.auth.exceptions import TransportError
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload, MediaIoBaseUpload
@@ -25,14 +26,29 @@ YT_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.goog
 FOLDER = "application/vnd.google-apps.folder"
 
 
+class _Login(Credentials):
+    """The Google login. When the internet drops for a moment it asks again (up to about 5 minutes) instead of stopping the
+    whole video, as happened on Dec 25, 2026. A login that Google refuses still stops at once: waiting can't fix that."""
+
+    def refresh(self, request):
+        for wait in (10, 30, 60, 90, 120, None):
+            try:
+                return super().refresh(request)
+            except (TransportError, OSError) as e:
+                if wait is None:
+                    raise
+                print(f"[google] no connection ({str(e)[:80]}) - trying again in {wait} s")
+                time.sleep(wait)
+
+
 def _creds(env: str, scopes: list[str]) -> Credentials:
     missing = [k for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", env) if not os.environ.get(k)]
     if missing:
         raise RuntimeError(f"Missing secret(s): {', '.join(missing)}")
-    return Credentials(None, refresh_token=os.environ[env].strip(),
-                       client_id=os.environ["GOOGLE_CLIENT_ID"].strip(),
-                       client_secret=os.environ["GOOGLE_CLIENT_SECRET"].strip(),
-                       token_uri="https://oauth2.googleapis.com/token", scopes=scopes)
+    return _Login(None, refresh_token=os.environ[env].strip(),
+                  client_id=os.environ["GOOGLE_CLIENT_ID"].strip(),
+                  client_secret=os.environ["GOOGLE_CLIENT_SECRET"].strip(),
+                  token_uri="https://oauth2.googleapis.com/token", scopes=scopes)
 
 
 # ---------------------------------------------------------------- Drive
