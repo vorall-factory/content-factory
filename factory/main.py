@@ -115,20 +115,12 @@ def recommends(s: dict) -> bool:
 
 
 def description(ch: dict, s: dict, scenes: list[dict]) -> str:
-    parts = [s.get("description", "").strip()]
+    parts = [google_io.brief(s.get("description"))]            # OWNER RULE (Dec 25, 2026): a brief description, no hashtags
     if ch.get("link") and (not ch.get("link_when_recommended") or recommends(s)):
         parts.append(ch.get("link_line", "👉 Run your service business with BookingGecko (start free): {link}")
                      .format(link=ch["link"]).strip())
-    chaps = [(sc["start"], sc["chapter"]) for sc in scenes if sc.get("chapter")]
-    if len(chaps) >= 3:
-        lines = ["0:00 Intro"] + [f"{int(t // 60)}:{int(t % 60):02d} {c}" for t, c in chaps if t >= 10]
-        parts.append("Chapters\n" + "\n".join(lines))
-    if s.get("sources"):                     # facts-only channels list the pages they used
-        parts.append(s["sources"])
     if ch.get("disclaimer"):                 # OWNER RULE (JOMIMI): one-line disclaimer on years and numbers
         parts.append(str(ch["disclaimer"]).strip())
-    vid_tags = ["#" + t.lstrip("#").replace(" ", "") for t in s.get("hashtags", [])][:3]
-    parts.append(" ".join(dict.fromkeys(vid_tags + ch.get("hashtags", []))))
     return "\n\n".join(p for p in parts if p)[:4900]
 
 
@@ -142,10 +134,7 @@ def short_meta(ch: dict, s: dict, vid: str) -> dict:
     if ch.get("link") and (not ch.get("link_when_recommended") or recommends(s)):
         lines.append(ch.get("short_link_line", "📲 Get BookingGecko (start free): https://www.bookinggecko.com/app")
                      .format(link=ch["link"]))
-    vid_tags = ["#" + t.lstrip("#").replace(" ", "") for t in s.get("hashtags", [])][:3]
-    lines.append(" ".join(dict.fromkeys(["#shorts"] + vid_tags + ch.get("hashtags", [])[:3])))
-    # Short titles always end with #shorts
-    return {"title": title + " #shorts", "description": "\n\n".join(l for l in lines if l)[:4900],
+    return {"title": title, "description": "\n\n".join(l for l in lines if l)[:4900],
             "tags": yt_tags(s.get("tags", []), ch)}
 
 
@@ -168,7 +157,7 @@ def pick_voice(ch: dict, wanted: str | None, hist: list) -> str:
 
 def yt_tags(raw: list, ch: dict) -> list[str]:
     """The video's own tags, the channel name, then the channel's tag_fill list (same category).
-    google_io.fit_tags keeps 400-450 characters of them (owner rule, every channel)."""
+    YouTube gets no tags (owner rule, Dec 25, 2026)."""
     out, seen = [], set()
     for t in list(raw) + [ch["name"]] + list(ch.get("tag_fill") or []):
         t = str(t).replace("<", "").replace(">", "").replace("#", "").strip()

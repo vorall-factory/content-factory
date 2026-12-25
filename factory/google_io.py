@@ -154,52 +154,46 @@ def send_email(to: str, subject: str, html: str):
 # ---------------------------------------------------------------- YouTube
 
 def safe_meta(meta: dict) -> dict:
-    """Title/description/tags YouTube will accept: no < or >, title 1-100 chars, description under 5000 bytes."""
+    """Title and description YouTube will accept: no < or >, title 1-100 chars, description under 5000 bytes, no hashtags, no tags."""
     import re as _re
     def clean(t):
         t = _re.sub(r"</?[A-Za-z][^<>]*>", "", str(t or ""))
         return _re.sub(r"\s*>\s*", " over ", _re.sub(r"\s*<\s*", " under ", t))
     m = dict(meta)
-    title = _re.sub(r"\s+", " ", clean(m.get("title"))).strip()[:100].strip()
+    title = _re.sub(r"\s+", " ", no_hashtags(clean(m.get("title")))).strip()[:100].strip()
     m["title"] = title or "New video"
-    desc = clean(m.get("description"))
+    desc = no_hashtags(clean(m.get("description")))
     while len(desc.encode("utf-8")) > 4900:
         desc = desc[:-200]
     m["description"] = desc
-    try:                                       # check the tags first (400-450 characters)...
-        m["tags"] = fit_tags([clean(t) for t in (m.get("tags") or [])])
-    except Exception as e:                     # ...but tags can never stop a video from being posted
-        print(f"[tags] tag check failed ({e}) - posting with the tags as they are")
-        m["tags"] = [str(t)[:30] for t in (m.get("tags") or []) if str(t).strip()][:15]
+    m["tags"] = []                             # OWNER RULE (Dec 25, 2026): no tags on any video
     return m
 
 
-# OWNER RULE (all channels): every video's tags fill 400-450 characters - YouTube allows 500, and this
-# keeps a safe margin while using almost all of it. The video's own tags come first, then the channel's
-# fill tags (same category) top it up. Counted the way YouTube counts: each tag's length, +2 for the
-# quotes YouTube adds around a tag with a space, +1 for each comma between tags.
-TAGS_MIN, TAGS_MAX = 400, 450
-
-
-def tags_length(tags: list[str]) -> int:
-    return sum(len(t) + (2 if " " in t else 0) for t in tags) + max(0, len(tags) - 1)
-
-
-def fit_tags(raw: list) -> list[str]:
+# OWNER RULE (Dec 25, 2026, all channels): no tags and no hashtags on any video, only a brief description. This is the last
+# step before YouTube, so it holds whatever the AI writes.
+def no_hashtags(text: str) -> str:
+    """Takes every #word out (a # inside a link and a number like #1 stay)."""
     import re as _re
-    tags, seen = [], set()
-    for t in raw:
-        t = _re.sub(r"[^\w\s'&.+-]", " ", str(t or ""), flags=_re.UNICODE)
-        t = _re.sub(r"\s+", " ", t).strip()
-        if not t or len(t) > 30 or t.lower() in seen:      # YouTube rejects very long single tags
-            continue
-        if tags_length(tags + [t]) <= TAGS_MAX:
-            tags.append(t)
-            seen.add(t.lower())
-    n = tags_length(tags)
-    if n < TAGS_MIN:
-        print(f"[tags] only {n} characters of tags (rule: {TAGS_MIN}-{TAGS_MAX}) - posting anyway; add more to the channel's tag_fill list")
-    return tags
+    t = _re.sub(r"(?<![\w/&?=.-])#[^\W\d]\w*", "", str(text or ""))
+    t = _re.sub(r"[ \t]{2,}", " ", t)
+    return _re.sub(r"\n{3,}", "\n\n", "\n".join(line.strip() for line in t.split("\n"))).strip()
+
+
+def is_short(snippet: dict) -> bool:
+    """A Short has the link to its full video in the description (the older ones have #shorts in the title)."""
+    return "#shorts" in snippet.get("title", "").lower() or "youtu.be/" in snippet.get("description", "")
+
+
+def brief(text: str, most: int = 320) -> str:
+    """The first few sentences: a description is short."""
+    import re as _re
+    out = ""
+    for x in _re.split(r"(?<=[.!?])\s+", " ".join(str(text or "").split())):
+        if out and len(out) + len(x) + 1 > most:
+            break
+        out = f"{out} {x}".strip()
+    return out if len(out) <= most + 200 else out[:most].rsplit(" ", 1)[0] + "…"
 
 # ---------------------------------------------------------------- crash protection
 # Errors that trying again today can't fix: an expired login or a used-up YouTube limit.
@@ -283,7 +277,7 @@ class YouTube:
             part="contentDetails", playlistId=uploads, maxResults=50).execute(num_retries=3).get("items", [])]
         for v in self.svc.videos().list(part="status,snippet", id=",".join(ids)).execute(num_retries=3).get("items", []) if ids else []:
             at = v["status"].get("publishAt")
-            if (at and "#shorts" not in v["snippet"]["title"].lower()
+            if (at and not is_short(v["snippet"])
                     and abs((dt.datetime.fromisoformat(at.replace("Z", "+00:00")) - when).total_seconds()) <= minutes * 60):
                 return {"id": v["id"], "title": v["snippet"]["title"]}
         return None
@@ -299,7 +293,7 @@ class YouTube:
                     raise
                 print(f"[safety] upload stopped ({str(e)[:150]}) - trying the upload again")
                 time.sleep(60 * n)
-                if "#shorts" not in meta["title"].lower():
+                if not is_short(meta):
                     got = patiently(lambda: self.video_at(dt.datetime.fromisoformat(publish_at_iso.replace("Z", "+00:00"))))
                     if got and got["title"] == safe_meta(meta)["title"]:
                         print("[safety] YouTube already has it")

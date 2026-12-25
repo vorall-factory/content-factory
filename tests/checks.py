@@ -92,6 +92,11 @@ for already, fatal in ((False, False), (True, False), (False, True)):
     assert (got, len(tries)) == {(False, False): ("second", 2), (True, False): ("first", 1), (False, True): ("stopped", 1)}[(already, fatal)]
 
 
+# OWNER RULE (Dec 25, 2026): no tags, no hashtags, whatever the AI writes
+m = google_io.safe_meta({"title": "Rule #1 of Money #shorts", "description": "Short text.\n\n#business #side_hustle https://x.co/#a", "tags": ["a", "b"]})
+assert m == {"title": "Rule #1 of Money", "description": "Short text.\n\nhttps://x.co/#a", "tags": []}, m
+
+
 # 5. a video our notes don't know about is found; a Short at the same time is not mistaken for it
 class Req:
     def __init__(self, r): self.r = r
@@ -103,7 +108,7 @@ class Svc:
     def videos(self): return self
     def list(self, part="", **k):
         return Req({"items": [{"contentDetails": {"videoId": "a"}}, {"contentDetails": {"videoId": "b"}}]} if part == "contentDetails" else
-                   {"items": [{"id": "a", "status": {"publishAt": slot}, "snippet": {"title": "Clip #shorts"}},
+                   {"items": [{"id": "a", "status": {"publishAt": slot}, "snippet": {"title": "Clip", "description": "Full video: https://youtu.be/b"}},
                               {"id": "b", "status": {"publishAt": slot}, "snippet": {"title": "Full"}}]})
 
 

@@ -45,7 +45,7 @@ channels:
     search_terms: ["dark psychology", "manipulation tactics explained", "psychology of human behavior"]
     tone: curious, a little spooky, witty asides, never preachy
     hashtags: ["#psychology", "#darkpsychology", "#humanbehavior"]
-    # OWNER RULE - TAGS: 400-450 characters of tags on every video, all in this channel's category; these fill the space
+    # OWNER RULE (Dec 25, 2026): no tags and no hashtags on YouTube, only a brief description. This list is not sent to YouTube
     tag_fill: ["dark psychology", "psychology facts", "human behavior", "manipulation tactics", "body language", "psychology explained", "toxic people", "narcissist", "mind games", "social psychology", "red flags", "emotional intelligence", "psychology tricks", "self improvement", "how to read people", "psychology of people", "dark psychology tricks", "manipulation", "inner shadow files", "psychology", "dark psychology explained", "signs of manipulation", "toxic behavior", "why people lie", "manipulative people", "psychology of manipulation", "mental tricks", "reading body language", "people pleaser"]
 
   smart_biz:
@@ -96,7 +96,7 @@ channels:
     search_terms: ["how to start a business", "how to get rich", "side hustle ideas"]
     tone: upbeat, funny, practical, friend-explaining-over-coffee
     hashtags: ["#entrepreneur", "#business", "#sidehustle"]
-    # OWNER RULE - TAGS: 400-450 characters of tags on every video, all in this channel's category; these fill the space
+    # OWNER RULE (Dec 25, 2026): no tags and no hashtags on YouTube, only a brief description. This list is not sent to YouTube
     tag_fill: ["business ideas", "entrepreneurship", "side hustle", "how to start a business", "make money", "small business", "passive income", "financial freedom", "money tips", "business tips", "wealth building", "online business", "startup", "personal finance", "how to get rich", "money habits", "entrepreneur mindset", "business explained", "smart biz tv", "business", "make money online", "side hustle ideas", "financial literacy", "money mindset", "how to build wealth", "business strategy", "small business ideas", "get rich", "investing for beginners", "success tips", "boring businesses"]
 
   # BookingGecko moved to its own bot: vorall-factory/BookingGecko-Engine (DFZ-EcoBoost project), Dec 2026
@@ -152,5 +152,5 @@ channels:
       fast, funny, curious storyteller; surprising hooks; simple words; playful jokes
       between facts; never mean, never political, no opinions on real people's character
     hashtags: ["#JOMIMI", "#explainedsimply", "#businessstories", "#history"]
-    # OWNER RULE - TAGS: 400-450 characters of tags on every video, all in this channel's category; these fill the space
+    # OWNER RULE (Dec 25, 2026): no tags and no hashtags on YouTube, only a brief description. This list is not sent to YouTube
     tag_fill: ["business stories", "explained simply", "untold story", "rise and fall", "history explained", "how they got rich", "company history", "billionaire stories", "success story", "famous companies", "history facts", "biography", "business documentary", "the story of", "how it started", "explained like im 5", "jomimi", "jomimi tv", "business history", "famous people", "true story", "company stories", "how companies fail", "history of money", "tech history", "rich people stories", "story behind", "rags to riches", "history documentary", "fun history", "why companies collapse"]
