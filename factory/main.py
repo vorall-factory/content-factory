@@ -55,6 +55,7 @@ RESEARCH_ENABLED = False   # OWNER RULE: never research online before writing (s
 def load_cfg() -> dict:
     cfg = yaml.safe_load(open(os.path.join(ROOT, "config.yaml")))
     cfg["timezone"] = OWNER_TZ
+    cfg["channels"] = {k: c for k, c in cfg["channels"].items() if not c.get("paused")}      # a paused channel is left alone completely
     for k, ch in cfg["channels"].items():
         ch["key"] = k
         ch["timezone"] = OWNER_TZ

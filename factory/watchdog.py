@@ -151,6 +151,7 @@ if __name__ == "__main__":
     from . import google_io
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     cfg = yaml.safe_load(open(os.path.join(ROOT, "config.yaml")))
+    cfg["channels"] = {k: c for k, c in cfg["channels"].items() if not c.get("paused")}      # a paused channel is left alone completely
     chans = [(c["name"], google_io.YouTube(c["secret"]), key) for key, c in cfg["channels"].items()
              if os.environ.get(c.get("secret", ""))]
     keys = {name: key for name, _, key in chans}

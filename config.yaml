@@ -103,6 +103,7 @@ channels:
 
   jomimi:
     name: JOMIMI
+    paused: true                      # Dec 25, 2026: the owner is turning JOMIMI into a block channel - this bot posts nothing there any more
     secret: YT_JOMIMI_REFRESH_TOKEN
     drive_name: JOMIMI                # Drive folder (created automatically in My Drive)
     publish: {Mon: "05:00", Tue: "05:00", Wed: "05:00", Thu: "05:00", Fri: "05:00", Sat: "05:00", Sun: "05:00"}   # every day, 5 AM
